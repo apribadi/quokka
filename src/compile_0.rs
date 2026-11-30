@@ -169,9 +169,9 @@ impl IntoWhat for IntoValue {
   }
 }
 
-struct IntoValueList(usize);
+struct IntoTuple(usize);
 
-impl IntoWhat for IntoValueList {
+impl IntoWhat for IntoTuple {
   type What = ();
 
   fn yield_value(self, value: Value, ctx: &mut Ctx) -> Self::What {
@@ -325,10 +325,17 @@ impl Out {
     self.code.emit(inst)
   }
 
-  fn emit_jump(&mut self, arity: usize) -> Point {
-    let i = self.emit(Inst::Jump(DUMMY));
+  fn emit_call(&mut self, value: usize) -> Point {
     Point {
-      instp: i,
+      instp: self.emit(Inst::Call(value, DUMMY)),
+      index: 0,
+      arity: None,
+    }
+  }
+
+  fn emit_jump(&mut self, arity: usize) -> Point {
+    Point {
+      instp: self.emit(Inst::Jump(DUMMY)),
       index: 0,
       arity: Some(arity),
     }
@@ -339,15 +346,6 @@ impl Out {
     let p = Point { instp: i, index: 0, arity: Some(0) };
     let q = Point { instp: i, index: 1, arity: Some(0) };
     (p, q)
-  }
-
-  fn emit_call(&mut self, value: usize) -> Point {
-    let i = self.emit(Inst::Call(value, DUMMY));
-    Point {
-      instp: i,
-      index: 0,
-      arity: None,
-    }
   }
 
   fn emit_label(&mut self, arity: usize) -> Label {
@@ -417,7 +415,7 @@ impl Out {
       | ast::Cmp::Gt => {
         return self.emit(Inst::Cmp(ssa::Cmp::Lt, y, x));
       }
-    };
+      };
     self.emit(Inst::Cmp(op, x, y))
   }
 
@@ -723,7 +721,7 @@ impl Ctx {
     }
     | &Stmt::Let(ref ss, ref xs) => {
       let n = ss.len();
-      self.compile_expr_list(xs, IntoValueList(n));
+      self.compile_expr_list(xs, IntoTuple(n));
       // NB: we bind from left to right, so later bindings shadow earlier
       // ones.
       for (s, x) in ss.iter().zip(self.stack.value.pop_list(n)) {
@@ -828,7 +826,7 @@ impl Ctx {
     | &Stmt::SetLocalCompound(..)
     | &Stmt::SetField(..)
     | &Stmt::SetIndex(..) => {
-      self.compile_stmt(stmt, IntoValueList(0));
+      self.compile_stmt(stmt, IntoTuple(0));
       let _ = self.out.emit(Inst::Ret);
     }
     }
