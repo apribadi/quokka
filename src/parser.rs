@@ -282,6 +282,7 @@ impl<'a, 'b> Parser<'a, 'b> {
       self.on_not();
     }
     | Token::If => {
+      // TODO: elif chains
       self.next();
       self.parse_token(Token::LParen);
       self.parse_expr();

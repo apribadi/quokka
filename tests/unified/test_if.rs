@@ -63,7 +63,7 @@ fn test_if() {
 }
 
 #[test]
-fn test_short_circuit() {
+fn test_short_circuit_and() {
   let mut out = String::new();
 
   test(
@@ -98,6 +98,57 @@ fn test_short_circuit() {
       %14 JUMP ==> %18
       %15 LABEL 0 1
       %16 PUT 0 %3
+      %17 JUMP ==> %18
+      %18 LABEL 1 0
+      %19 = POP 0
+      %20 COND %19 ==> %21 %25
+      %21 LABEL 0 1
+      %22 = 2
+      %23 PUT 0 %22
+      %24 RET
+      %25 LABEL 0 1
+      %26 = 1
+      %27 PUT 0 %26
+      %28 RET
+  "#]].assert_eq(out.drain(..).as_ref());
+}
+
+#[test]
+fn test_short_circuit_or() {
+  let mut out = String::new();
+
+  test(
+    &mut out,
+    "
+    fun foo(x, y, z) {
+      if (x || y || z) {
+        1
+      } else {
+        2
+      }
+    }
+  ",
+  );
+
+  expect![[r#"
+      === fun foo ===
+      %0 LABEL 3 0
+      %1 = POP 0
+      %2 = POP 1
+      %3 = POP 2
+      %4 COND %1 ==> %5 %14
+      %5 LABEL 0 0
+      %6 COND %2 ==> %7 %10
+      %7 LABEL 0 1
+      %8 PUT 0 %3
+      %9 JUMP ==> %18
+      %10 LABEL 0 1
+      %11 = true
+      %12 PUT 0 %11
+      %13 JUMP ==> %18
+      %14 LABEL 0 1
+      %15 = true
+      %16 PUT 0 %15
       %17 JUMP ==> %18
       %18 LABEL 1 0
       %19 = POP 0
