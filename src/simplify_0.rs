@@ -24,7 +24,7 @@ pub fn simplify(module: Module) -> Module {
   let mut out = Vec::new();
   for f in funs.iter() {
     let o_f_pos = o_code.len();
-    g.seen.insert(f.pos);
+    let _ = g.seen.insert(f.pos);
     g.todo.push(f.pos);
     while let Some(i) = g.todo.pop() {
       for (_, inst) in iter_block_insts(&code, i) {
@@ -142,14 +142,14 @@ impl Graph {
 fn mark(g: &mut Graph, a: usize, b: usize, is_jump: bool) {
   if g.seen.contains(&b) {
     if let Some(c) = g.prev.remove(&b) {
-      g.next.remove(&c);
+      let _ = g.next.remove(&c);
     }
   } else {
-    g.seen.insert(b);
+    let _ = g.seen.insert(b);
     g.todo.push(b);
     if is_jump {
-      g.next.insert(a, b);
-      g.prev.insert(b, a);
+      let _ = g.next.insert(a, b);
+      let _ = g.prev.insert(b, a);
     }
   }
 }

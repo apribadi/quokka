@@ -9,12 +9,6 @@ pub(crate) use std::fmt::Write;
 pub(crate) use std::mem::replace;
 pub(crate) use std::num::NonZeroU64;
 
-pub(crate) fn concat<T>(x: Box<[T]>, y: Box<[T]>) {
-  let mut a = Vec::<T>::from(x);
-  a.extend(y);
-  a.into_boxed_slice();
-}
-
 pub(crate) trait PopList<T> {
   fn pop_list(&mut self, _: usize) -> impl Iterator<Item = T> + '_;
 }

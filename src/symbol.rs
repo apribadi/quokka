@@ -51,7 +51,7 @@ impl SymbolTable {
     if ! is_inline(n) {
       match self.0.entry(n) {
       | Vacant(entry) => {
-        entry.insert(String::from(s));
+        let _ = entry.insert(String::from(s));
       }
       | Occupied(entry) =>
         if s != entry.get() {
