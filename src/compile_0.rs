@@ -49,16 +49,22 @@ enum Referent {
 
 #[derive(Clone, Copy)]
 struct Point {
-  instp: usize,
-  index: usize,
-  arity: Option<usize>,
+  inst: usize,
+  kind: PointKind,
+}
+
+#[derive(Clone, Copy)]
+enum PointKind {
+  Jump { arity: usize },
+  Cond { arity: usize, which: bool },
+  Call,
 }
 
 const DUMMY: usize = usize::MAX;
 
 #[derive(Clone, Copy)]
 struct Label {
-  instp: usize, // instruction pointer
+  inst: usize, // instruction pointer
   arity: usize,
 }
 
@@ -313,54 +319,58 @@ impl Out {
 
   fn emit_call(&mut self, value: usize) -> Point {
     Point {
-      instp: self.emit(Inst::Call(value, DUMMY)),
-      index: 0,
-      arity: None,
+      inst: self.emit(Inst::Call(value, DUMMY)),
+      kind: PointKind::Call,
     }
   }
 
   fn emit_jump(&mut self, arity: usize) -> Point {
     Point {
-      instp: self.emit(Inst::Jump(DUMMY)),
-      index: 0,
-      arity: Some(arity),
+      inst: self.emit(Inst::Jump(DUMMY)),
+      kind: PointKind::Jump { arity }
     }
   }
 
   fn emit_cond(&mut self, value: usize) -> (Point, Point) {
     let i = self.emit(Inst::Cond(value, DUMMY, DUMMY));
-    let p = Point { instp: i, index: 0, arity: Some(0) };
-    let q = Point { instp: i, index: 1, arity: Some(0) };
-    (p, q)
+    ( Point {
+        inst: i,
+        kind: PointKind::Cond { arity: 0, which: false }, },
+      Point {
+        inst: i,
+        kind: PointKind::Cond { arity: 0, which: true }, }, )
   }
 
   fn emit_label(&mut self, arity: usize) -> Label {
     let i = self.emit(Inst::Label(arity, 0));
     self.block_label = i;
-    Label { instp: i, arity }
+    Label { inst: i, arity }
   }
 
-  fn patch(&mut self, p: Point, a: Label) {
+  /*
     if let Some(n) = p.arity && n != a.arity {
       // arity mismatch
-      self.code[p.instp] = Inst::Fail;
+      self.code[p.inst] = Inst::Fail;
     } else {
-      match (&mut self.code[p.instp], p.index) {
-      | (&mut Inst::Jump(ref mut point), 0) => {
-        *point = a.instp;
-      }
-      | (&mut Inst::Cond(_, ref mut point, _), 0) => {
-        *point = a.instp;
-      }
-      | (&mut Inst::Cond(_, _, ref mut point), 1) => {
-        *point = a.instp;
-      }
-      | (&mut Inst::Call(_, ref mut point), 0) => {
-        *point = a.instp;
-      }
-      | (&mut Inst::Fail, _) => (),
-      | _ => unreachable!(),
-      }
+      */
+
+  fn patch(&mut self, p: Point, a: Label) {
+    match (&mut self.code[p.inst], p.kind) {
+    | (&mut Inst::Jump(ref mut point), PointKind::Jump { arity }) if a.arity == arity => {
+      *point = a.inst;
+    }
+    | (&mut Inst::Cond(_, ref mut point, _), PointKind::Cond { arity, which: false }) if a.arity == arity => {
+      *point = a.inst;
+    }
+    | (&mut Inst::Cond(_, _, ref mut point), PointKind::Cond { arity, which: true }) if a.arity == arity => {
+      *point = a.inst;
+    }
+    | (&mut Inst::Call(_, ref mut point), PointKind::Call) => {
+      *point = a.inst;
+    }
+    | (_, _) => {
+      self.code[p.inst] = Inst::Fail;
+    }
     }
   }
 
@@ -699,7 +709,7 @@ impl Ctx {
         let _ = self.out.emit(Inst::Fail);
       }
       | Some(loop_info) => {
-        let _ = self.out.emit(Inst::Jump(loop_info.head.instp));
+        let _ = self.out.emit(Inst::Jump(loop_info.head.inst));
       }
       }
       self.yield_point_list(0, into)
