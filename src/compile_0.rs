@@ -224,15 +224,12 @@ impl IntoWhat for IntoTail {
   }
 
   fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
-    let _ = arity;
-    let _ = ctx;
-    unimplemented!()
+    ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
+    let _ = ctx.out.emit(Inst::Ret);
   }
 
-  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
-    let _ = point_count;
-    let _ = ctx;
-    unimplemented!()
+  fn yield_point_list(_: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    assert!(point_count == 0);
   }
 }
 
@@ -597,23 +594,19 @@ impl Ctx {
     }
   }
 
-  fn compile_call<I: IntoWhat>(&mut self, f: &Expr, x: &[Expr], into: I) -> I::What {
-    for x in x.iter() {
-      let x = self.compile_expr(x, IntoValue);
-      self.stack.value.push(x);
-    }
-    let f = self.compile_expr(f, IntoValue); // NB: evaluated *after* args
-    self.out.emit_puts(self.stack.value.pop_list(x.len()));
-    let p = self.out.emit_call(f);
-    self.stack.point.push(p);
-    self.yield_point_list(1, into)
-  }
-
   fn compile_expr<I: IntoWhat>(&mut self, expr: &Expr, into: I) -> I::What {
     match expr {
     | &Expr::Call(ref e) => {
       let (ref f, ref x) = **e;
-      self.compile_call(f, x, into)
+      for x in x.iter() {
+        let x = self.compile_expr(x, IntoValue);
+        self.stack.value.push(x);
+      }
+      let f = self.compile_expr(f, IntoValue); // NB: evaluated *after* args
+      self.out.emit_puts(self.stack.value.pop_list(x.len()));
+      let p = self.out.emit_call(f);
+      self.stack.point.push(p);
+      self.yield_point_list(1, into)
     }
     | &Expr::Fail => {
       let _ = self.out.emit(Inst::Fail);
