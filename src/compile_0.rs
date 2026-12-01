@@ -26,7 +26,7 @@ pub fn compile(item_list: &[ast::Item]) -> ssa::Module {
         ctx.scope.bind(s, Referent::Value(x))
       }
     }
-    ctx.compile_block_tail(&f.body);
+    assert!(ctx.compile_block(&f.body, IntoCtrl(true)) == 0);
     ctx.scope.leave();
     let len = ctx.out.code.len() - pos;
     ctx.out.funs.push(ssa::FunDef { name, pos, len });
@@ -831,43 +831,6 @@ impl Ctx {
     }
   }
 
-  /*
-  fn compile_stmt_tail(&mut self, stmt: &Stmt) {
-    match stmt {
-    | &Stmt::ExprList(ref xs) => {
-      assert!(self.compile_expr_list(xs, IntoCtrl(true)) == 0);
-    }
-    | &Stmt::While(ref x, ref ys) => {
-      let p = self.out.emit_jump(0);
-      let a = self.out.emit_succ(p, 0);
-      let x = self.compile_expr(x, IntoValue);
-      let q = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(q.0, 0);
-      let _ = self.out.emit(Inst::Ret);
-      let _ = self.out.emit_succ(q.1, 0);
-      self.loop_enter(true, a);
-      self.scope.enter();
-      self.compile_block(ys, IntoBackEdge(a));
-      self.scope.leave();
-      assert!(self.loop_leave() == 0);
-    }
-    | &Stmt::Break(..) | &Stmt::Continue | &Stmt::Ret(..) => {
-      let n = self.compile_stmt(stmt, IntoCtrl(false));
-      assert!(n == 0);
-    }
-    | &Stmt::Let(..)
-    | &Stmt::DefLocal(..)
-    | &Stmt::SetLocal(..)
-    | &Stmt::SetLocalCompound(..)
-    | &Stmt::SetField(..)
-    | &Stmt::SetIndex(..) => {
-      self.compile_stmt(stmt, IntoTuple(0));
-      let _ = self.out.emit(Inst::Ret);
-    }
-    }
-  }
-  */
-
   fn compile_expr_list<I: IntoWhat>(&mut self, xs: &[Expr], into: I) -> I::What {
     if let [ref x] = *xs {
       self.compile_expr(x, into)
@@ -882,7 +845,9 @@ impl Ctx {
 
   fn compile_block<I: IntoWhat>(&mut self, stmt_list: &[Stmt], into: I) -> I::What {
     match stmt_list.split_last() {
-    | None => self.yield_tuple(0, into),
+    | None => {
+      self.yield_tuple(0, into)
+    }
     | Some((y, xs)) => {
       self.scope.enter();
       for x in xs {
@@ -891,22 +856,6 @@ impl Ctx {
       let y = self.compile_stmt(y, into);
       self.scope.leave();
       y
-    }
-    }
-  }
-
-  fn compile_block_tail(&mut self, stmt_list: &[Stmt]) {
-    match stmt_list.split_last() {
-    | None => {
-      let _ = self.out.emit(Inst::Ret);
-    }
-    | Some((y, xs)) => {
-      self.scope.enter();
-      for x in xs {
-        self.compile_stmt(x, IntoNil);
-      }
-      assert!(self.compile_stmt(y, IntoCtrl(true)) == 0);
-      self.scope.leave();
     }
     }
   }
