@@ -62,14 +62,10 @@ struct Label {
   arity: usize,
 }
 
-enum LoopExit {
-  Tail,
-  BreakCount(usize),
-}
-
 struct LoopInfo {
+  is_tail: bool,
   head: Label,
-  exit: LoopExit,
+  break_count: usize,
 }
 
 struct Ctx {
@@ -106,7 +102,7 @@ struct Out {
 trait IntoWhat: Sized {
   type What;
 
-  fn is_tail(&self) -> bool;
+  fn is_tail(&self) -> bool { false }
 
   fn yield_value(_: &mut Ctx, _: Value, _: Self) -> Self::What;
 
@@ -119,10 +115,6 @@ struct IntoValue;
 
 impl IntoWhat for IntoValue {
   type What = Value;
-
-  fn is_tail(&self) -> bool {
-    false
-  }
 
   fn yield_value(_: &mut Ctx, value: Value, _: Self) -> Self::What {
     value
@@ -153,10 +145,6 @@ struct IntoTuple(usize);
 
 impl IntoWhat for IntoTuple {
   type What = ();
-
-  fn is_tail(&self) -> bool {
-    false
-  }
 
   fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
     if into.0 == 1 {
@@ -198,10 +186,6 @@ struct IntoNil;
 
 impl IntoWhat for IntoNil {
   type What = ();
-
-  fn is_tail(&self) -> bool {
-    false
-  }
 
   fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
     // error, arity mismatch
@@ -270,14 +254,10 @@ impl IntoWhat for IntoCtrl {
   }
 }
 
-struct IntoBackEdge(Label);
+struct IntoBack(Label);
 
-impl IntoWhat for IntoBackEdge {
+impl IntoWhat for IntoBack {
   type What = ();
-
-  fn is_tail(&self) -> bool {
-    false
-  }
 
   fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
     ctx.out.emit_puts([value]);
@@ -503,27 +483,19 @@ impl Ctx {
   fn loop_enter(&mut self, is_tail: bool, head: Label) {
     self.loops.info.push(
       LoopInfo {
+        is_tail,
         head,
-        exit: if is_tail { LoopExit::Tail } else { LoopExit::BreakCount(0) },
+        break_count: 0,
       }
     );
   }
 
   fn loop_leave(&mut self) -> usize {
-    match self.loops.info.pop() {
-    | Some(LoopInfo { exit: LoopExit::BreakCount(break_count), .. }) => {
-      for p in self.loops.exit.pop_list(break_count) {
-        self.stack.point.push(p);
-      }
-      break_count
+    let n = self.loops.info.pop().unwrap().break_count;
+    for p in self.loops.exit.pop_list(n) {
+      self.stack.point.push(p);
     }
-    | Some(LoopInfo { exit: LoopExit::Tail, .. }) => {
-      0
-    }
-    | _ => {
-      unreachable!()
-    }
-    }
+    n
   }
 
   fn compile_expr<I: IntoWhat>(&mut self, expr: &Expr, into: I) -> I::What {
@@ -609,7 +581,7 @@ impl Ctx {
       let a = self.out.emit_succ(p, 0);
       self.loop_enter(is_tail, a);
       self.scope.enter();
-      self.compile_block(xs, IntoBackEdge(a));
+      self.compile_block(xs, IntoBack(a));
       self.scope.leave();
       let n = self.loop_leave();
       self.yield_point_list(n, into)
@@ -705,35 +677,29 @@ impl Ctx {
       self.compile_expr_list(xs, into)
     }
     | (&Stmt::Break(ref xs), _) => {
-      match self.loops.info.last_mut() {
+      match self.loops.info.last() {
       | None => {
         // error, break is not inside loop
         let _ = self.out.emit(Inst::Fail);
       }
-      | Some(&mut LoopInfo { exit: LoopExit::BreakCount(_), .. }) => {
-        let n = self.compile_expr_list(xs, IntoCtrl(false));
-        let Some(&mut LoopInfo { exit: LoopExit::BreakCount(ref mut break_count), .. }) = self.loops.info.last_mut() else {
-          unreachable!()
-        };
+      | Some(loop_info) => {
+        let n = self.compile_expr_list(xs, IntoCtrl(loop_info.is_tail));
         for p in self.stack.point.pop_list(n) {
           self.loops.exit.push(p);
-          *break_count += 1;
         }
-      }
-      | Some(&mut LoopInfo { exit: LoopExit::Tail, .. }) => {
-        let _ = self.compile_expr_list(xs, IntoCtrl(true));
+        self.loops.info.last_mut().unwrap().break_count += n;
       }
       }
       self.yield_point_list(0, into)
     }
     | (&Stmt::Continue, _) => {
-      match self.loops.info.last_mut() {
+      match self.loops.info.last() {
       | None => {
         // error, break is not inside loop
         let _ = self.out.emit(Inst::Fail);
       }
-      | Some(&mut LoopInfo { head, .. }) => {
-        let _ = self.out.emit(Inst::Jump(head.instp));
+      | Some(loop_info) => {
+        let _ = self.out.emit(Inst::Jump(loop_info.head.instp));
       }
       }
       self.yield_point_list(0, into)
@@ -808,7 +774,7 @@ impl Ctx {
       let _ = self.out.emit_succ(q.1, 0);
       self.loop_enter(false, a);
       self.scope.enter();
-      self.compile_block(ys, IntoBackEdge(a));
+      self.compile_block(ys, IntoBack(a));
       self.scope.leave();
       let n = self.loop_leave();
       self.yield_point_list(1 + n, into)
@@ -823,7 +789,7 @@ impl Ctx {
       let _ = self.out.emit_succ(q.1, 0);
       self.loop_enter(true, a);
       self.scope.enter();
-      self.compile_block(ys, IntoBackEdge(a));
+      self.compile_block(ys, IntoBack(a));
       self.scope.leave();
       assert!(self.loop_leave() == 0);
       self.yield_point_list(0, into)
