@@ -103,40 +103,11 @@ struct Out {
 trait IntoWhat: Sized {
   type What;
 
-  fn yield_value(self, _: Value, _: &mut Ctx) -> Self::What;
+  fn yield_value(_: &mut Ctx, _: Value, _: Self) -> Self::What;
 
-  fn yield_tuple(self, _: usize, _: &mut Ctx) -> Self::What;
+  fn yield_tuple(_: &mut Ctx, _: Value, _: Self) -> Self::What;
 
-  fn yield_point_list(self, _: usize, _: &mut Ctx) -> Self::What;
-}
-
-struct IntoNil;
-
-impl IntoWhat for IntoNil {
-  type What = ();
-
-  fn yield_value(self, value: Value, ctx: &mut Ctx) -> Self::What {
-    // error, arity mismatch
-    let _ = value;
-    let _ = ctx.out.emit(Inst::Fail);
-    let _ = ctx.out.emit_label(0);
-  }
-
-  fn yield_tuple(self, arity: usize, ctx: &mut Ctx) -> Self::What {
-    if arity != 0 {
-      // error, arity mismatch
-      let _ = ctx.stack.value.pop_list(arity);
-      let _ = ctx.out.emit(Inst::Fail);
-      let _ = ctx.out.emit_label(0);
-    }
-  }
-
-  fn yield_point_list(self, point_count: usize, ctx: &mut Ctx) -> Self::What {
-    let a = ctx.out.emit_label(0);
-    for p in ctx.stack.point.pop_list(point_count) {
-      ctx.out.patch(p, a)
-    }
-  }
+  fn yield_point_list(_: &mut Ctx, _: usize, _: Self) -> Self::What;
 }
 
 struct IntoValue;
@@ -144,11 +115,11 @@ struct IntoValue;
 impl IntoWhat for IntoValue {
   type What = Value;
 
-  fn yield_value(self, value: Value, _: &mut Ctx) -> Self::What {
+  fn yield_value(_: &mut Ctx, value: Value, _: Self) -> Self::What {
     value
   }
 
-  fn yield_tuple(self, arity: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
     if arity == 1 {
       ctx.stack.value.pop().unwrap()
     } else {
@@ -160,7 +131,7 @@ impl IntoWhat for IntoValue {
     }
   }
 
-  fn yield_point_list(self, point_count: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
     let a = ctx.out.emit_label(1);
     for p in ctx.stack.point.pop_list(point_count) {
       ctx.out.patch(p, a)
@@ -174,39 +145,91 @@ struct IntoTuple(usize);
 impl IntoWhat for IntoTuple {
   type What = ();
 
-  fn yield_value(self, value: Value, ctx: &mut Ctx) -> Self::What {
-    if self.0 == 1 {
+  fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
+    if into.0 == 1 {
       ctx.stack.value.push(value);
     } else {
       // error, arity mismatch
       let _ = ctx.out.emit(Inst::Fail);
-      let _ = ctx.out.emit_label(self.0);
-      for i in 0 .. self.0 {
+      let _ = ctx.out.emit_label(into.0);
+      for i in 0 .. into.0 {
         ctx.stack.value.push(ctx.out.emit(Inst::Pop(i)));
       }
     }
   }
 
-  fn yield_tuple(self, arity: usize, ctx: &mut Ctx) -> Self::What {
-    if self.0 != arity {
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, into: Self) -> Self::What {
+    if into.0 != arity {
       // error, arity mismatch
       let _ = ctx.stack.value.pop_list(arity);
       let _ = ctx.out.emit(Inst::Fail);
-      let _ = ctx.out.emit_label(self.0);
-      for i in 0 .. self.0 {
+      let _ = ctx.out.emit_label(into.0);
+      for i in 0 .. into.0 {
         ctx.stack.value.push(ctx.out.emit(Inst::Pop(i)));
       }
     }
   }
 
-  fn yield_point_list(self, point_count: usize, ctx: &mut Ctx) -> Self::What {
-    let a = ctx.out.emit_label(self.0);
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, into: Self) -> Self::What {
+    let a = ctx.out.emit_label(into.0);
     for p in ctx.stack.point.pop_list(point_count) {
       ctx.out.patch(p, a)
     }
-    for i in 0 .. self.0 {
+    for i in 0 .. into.0 {
       ctx.stack.value.push(ctx.out.emit(Inst::Pop(i)));
     }
+  }
+}
+
+struct IntoNil;
+
+impl IntoWhat for IntoNil {
+  type What = ();
+
+  fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
+    // error, arity mismatch
+    let _ = value;
+    let _ = ctx.out.emit(Inst::Fail);
+    let _ = ctx.out.emit_label(0);
+  }
+
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
+    if arity != 0 {
+      // error, arity mismatch
+      let _ = ctx.stack.value.pop_list(arity);
+      let _ = ctx.out.emit(Inst::Fail);
+      let _ = ctx.out.emit_label(0);
+    }
+  }
+
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    let a = ctx.out.emit_label(0);
+    for p in ctx.stack.point.pop_list(point_count) {
+      ctx.out.patch(p, a)
+    }
+  }
+}
+
+struct IntoTail;
+
+impl IntoWhat for IntoTail {
+  type What = ();
+
+  fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
+    ctx.out.emit_puts([value]);
+    let _ = ctx.out.emit(Inst::Ret);
+  }
+
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
+    let _ = arity;
+    let _ = ctx;
+    unimplemented!()
+  }
+
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    let _ = point_count;
+    let _ = ctx;
+    unimplemented!()
   }
 }
 
@@ -215,19 +238,19 @@ struct IntoPointList;
 impl IntoWhat for IntoPointList {
   type What = usize;
 
-  fn yield_value(self, value: Value, ctx: &mut Ctx) -> Self::What {
+  fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
     ctx.out.emit_puts([value]);
     ctx.stack.point.push(ctx.out.emit_jump(1));
     1
   }
 
-  fn yield_tuple(self, arity: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
     ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
     ctx.stack.point.push(ctx.out.emit_jump(arity));
     1
   }
 
-  fn yield_point_list(self, point_count: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
     let _ = ctx;
     point_count
   }
@@ -238,24 +261,49 @@ struct IntoBackEdge(Label);
 impl IntoWhat for IntoBackEdge {
   type What = ();
 
-  fn yield_value(self, value: Value, ctx: &mut Ctx) -> Self::What {
+  fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
     ctx.out.emit_puts([value]);
     let p = ctx.out.emit_jump(1);
-    ctx.out.patch(p, self.0);
+    ctx.out.patch(p, into.0);
   }
 
-  fn yield_tuple(self, arity: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, into: Self) -> Self::What {
     ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
     let p = ctx.out.emit_jump(arity);
-    ctx.out.patch(p, self.0);
+    ctx.out.patch(p, into.0);
   }
 
-  fn yield_point_list(self, point_count: usize, ctx: &mut Ctx) -> Self::What {
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, into: Self) -> Self::What {
     for p in ctx.stack.point.pop_list(point_count) {
-      ctx.out.patch(p, self.0)
+      ctx.out.patch(p, into.0)
     }
   }
 }
+
+/*
+struct IntoBranch;
+
+impl IntoWhat for IntoBranch {
+  type What = (usize, usize);
+
+  fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
+    let p = ctx.out.emit_cond(value);
+    ctx.stack.point.push(p.0);
+    ctx.stack.other.push(p.1);
+    (1, 1)
+  }
+
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
+    let x = IntoValue.yield_tuple(arity, ctx);
+    self.yield_value(x, ctx)
+  }
+
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    let x = IntoValue.yield_point_list(point_count, ctx);
+    self.yield_value(x, ctx)
+  }
+}
+*/
 
 impl LoopsCtx {
   fn enter(&mut self, head: Label) {
@@ -384,6 +432,14 @@ impl Out {
     a
   }
 
+  fn emit_join(&mut self, arity: usize, ps: impl IntoIterator<Item = Point>) -> Label {
+    let a = self.emit_label(arity);
+    for p in ps {
+      self.patch(p, a);
+    }
+    a
+  }
+
   fn emit_puts(&mut self, xs: impl IntoIterator<Item = Value>) {
     let Inst::Label(_, n) = self.code[self.block_label] else {
       unreachable!()
@@ -446,6 +502,69 @@ impl Out {
   }
 }
 
+/*
+trait Yield<I> {
+  type What;
+
+  fn yield_value(&mut self, x: Value, into: I) -> Self::What;
+}
+
+impl Yield<IntoValue> for Ctx {
+  type What = Value;
+
+  fn yield_value(&mut self, value: Value, _: IntoValue) -> Self::What {
+    value
+  }
+}
+
+impl Yield<IntoTuple> for Ctx {
+  type What = ();
+
+  fn yield_value(&mut self, value: Value, IntoTuple(arity): IntoTuple) -> Self::What {
+    if arity == 1 {
+      self.stack.value.push(value);
+    } else {
+      // error, arity mismatch
+      let _ = self.out.emit(Inst::Fail);
+      let _ = self.out.emit_label(arity);
+      for i in 0 .. arity {
+        self.stack.value.push(self.out.emit(Inst::Pop(i)));
+      }
+    }
+  }
+}
+
+impl Yield<IntoPointList> for Ctx {
+  type What = usize;
+
+  fn yield_value(&mut self, value: Value, _: IntoPointList) -> Self::What {
+    self.out.emit_puts([value]);
+    self.stack.point.push(self.out.emit_jump(1));
+    1
+  }
+}
+
+impl Yield<IntoBackEdge> for Ctx {
+  type What = ();
+
+  fn yield_value(&mut self, value: Value, _: IntoBackEdge) -> Self::What {
+    let _ = value;
+    unimplemented!()
+  }
+}
+
+impl Yield<IntoNil> for Ctx {
+  type What = ();
+
+  fn yield_value(&mut self, value: Value, _: IntoNil) -> Self::What {
+    // error, arity mismatch
+    let _ = value;
+    let _ = self.out.emit(Inst::Fail);
+    let _ = self.out.emit_label(0);
+  }
+}
+*/
+
 impl Ctx {
   fn new() -> Self {
     Self {
@@ -473,63 +592,93 @@ impl Ctx {
     }
   }
 
+  fn yield_value<I: IntoWhat>(&mut self, x: Value, into: I) -> I::What {
+    I::yield_value(self, x, into)
+  }
+
+  fn yield_tuple<I: IntoWhat>(&mut self, n: usize, into: I) -> I::What {
+    I::yield_tuple(self, n, into)
+  }
+
+  fn yield_point_list<I: IntoWhat>(&mut self, n: usize, into: I) -> I::What {
+    I::yield_point_list(self, n, into)
+  }
+
+  fn compile_call<I: IntoWhat>(&mut self, f: &Expr, x: &[Expr], into: I) -> I::What {
+    for x in x.iter() {
+      let x = self.compile_expr(x, IntoValue);
+      self.stack.value.push(x);
+    }
+    let f = self.compile_expr(f, IntoValue); // NB: evaluated *after* args
+    self.out.emit_puts(self.stack.value.pop_list(x.len()));
+    let p = self.out.emit_call(f);
+    self.stack.point.push(p);
+    self.yield_point_list(1, into)
+  }
+
   fn compile_expr<I: IntoWhat>(&mut self, expr: &Expr, into: I) -> I::What {
     match expr {
     | &Expr::Call(ref e) => {
-      let (ref f, ref args) = **e;
-      for x in args.iter() {
-        let x = self.compile_expr(x, IntoValue);
-        self.stack.value.push(x);
-      }
-      let f = self.compile_expr(f, IntoValue); // NB: evaluated *after* args
-      self.out.emit_puts(self.stack.value.pop_list(args.len()));
-      let p = self.out.emit_call(f);
-      self.stack.point.push(p);
-      into.yield_point_list(1, self)
+      let (ref f, ref x) = **e;
+      self.compile_call(f, x, into)
     }
     | &Expr::Fail => {
       let _ = self.out.emit(Inst::Fail);
-      into.yield_point_list(0, self)
+      self.yield_point_list(0, into)
     }
     | &Expr::If(ref e) => {
       let (ref x, ref ys) = **e;
+      /*
+      let x = self.compile_expr(x, IntoBranch);
+      let _ = self.out.emit_join(0, self.stack.other.pop_list(x.1));
+      let n = self.compile_block(ys, IntoPointList);
+      self.yield_point_list(x.0 + n, into)
+        */
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       self.stack.point.push(p.0); // false
       let _ = self.out.emit_succ(p.1, 0); // true
       let n = self.compile_block(ys, IntoPointList);
-      into.yield_point_list(1 + n, self)
+      self.yield_point_list(1 + n, into)
     }
     | &Expr::IfElse(ref e) => {
       let (ref x, ref ys, ref zs) = **e;
+      /*
+      let x = self.compile_expr(x, IntoBranch);
+      let _ = self.out.emit_join(0, self.stack.point.pop_list(x.0)); // false
+      let m = self.compile_block(zs, IntoPointList);
+      let _ = self.out.emit_join(0, self.stack.other.pop_list(x.1)); // true
+      let n = self.compile_block(ys, IntoPointList);
+      self.yield_point_list(m + n, into)
+      */
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       let _ = self.out.emit_succ(p.0, 0); // false
       let m = self.compile_block(zs, IntoPointList);
       let _ = self.out.emit_succ(p.1, 0); // true
       let n = self.compile_block(ys, IntoPointList);
-      into.yield_point_list(m + n, self)
+      self.yield_point_list(m + n, into)
     }
     | &Expr::GetField(ref e) => {
       let (ref x, s) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit(Inst::GetField(x, s));
-      into.yield_value(y, self)
+      self.yield_value(y, into)
     }
     | &Expr::GetIndex(ref e) => {
       let (ref x, ref y) = **e;
       let y = self.compile_expr(y, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let z = self.out.emit(Inst::GetIndex(x, y));
-      into.yield_value(z, self)
+      self.yield_value(z, into)
     }
     | &Expr::LiteralBool(x) => {
       let y = self.out.emit(Inst::ConstBool(x));
-      into.yield_value(y, self)
+      self.yield_value(y, into)
     }
     | &Expr::LiteralI64(x) => {
       let y = self.out.emit(Inst::ConstI64(x));
-      into.yield_value(y, self)
+      self.yield_value(y, into)
     }
     | &Expr::Loop(ref xs) => {
       let p = self.out.emit_jump(0);
@@ -539,35 +688,45 @@ impl Ctx {
       self.compile_block(xs, IntoBackEdge(a));
       self.scope.leave();
       let n = self.loops.leave(&mut self.stack.point);
-      into.yield_point_list(n, self)
+      self.yield_point_list(n, into)
     }
     | &Expr::Cmp(ref e) => {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
       let z = self.out.emit_cmp(op, x, y);
-      into.yield_value(z, self)
+      self.yield_value(z, into)
     }
     | &Expr::Not(ref x) => {
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit(Inst::Not(x));
-      into.yield_value(y, self)
+      self.yield_value(y, into)
     }
     | &Expr::Op1(ref e) => {
       let (op, ref x) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit_op1(op, x);
-      into.yield_value(y, self)
+      self.yield_value(y, into)
     }
     | &Expr::Op2(ref e) => {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
       let z = self.out.emit_op2(op, x, y);
-      into.yield_value(z, self)
+      self.yield_value(z, into)
     }
     | &Expr::ShortCircuitAnd(ref e) => {
       let (ref x, ref y) = **e;
+      /*
+      let x = self.compile_expr(x, IntoBranch);
+      let _ = self.out.emit_join(0, self.stack.point.pop_list(x.0));
+      let z = self.out.emit(Inst::ConstBool(false));
+      self.out.emit_puts([z]);
+      self.stack.point.push(self.out.emit_jump(1));
+      let _ = self.out.emit_join(0, self.stack.other.pop_list(x.1));
+      let n = self.compile_expr(y, IntoPointList);
+      self.yield_point_list(1 + n, into)
+      */
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       let _ = self.out.emit_succ(p.0, 0);
@@ -576,7 +735,7 @@ impl Ctx {
       self.stack.point.push(self.out.emit_jump(1));
       let _ = self.out.emit_succ(p.1, 0);
       let n = self.compile_expr(y, IntoPointList);
-      into.yield_point_list(1 + n, self)
+      self.yield_point_list(1 + n, into)
     }
     | &Expr::ShortCircuitOr(ref e) => {
       let (ref x, ref y) = **e;
@@ -588,7 +747,7 @@ impl Ctx {
       let z = self.out.emit(Inst::ConstBool(true));
       self.out.emit_puts([z]);
       self.stack.point.push(self.out.emit_jump(1));
-      into.yield_point_list(n + 1, self)
+      self.yield_point_list(n + 1, into)
     }
     | &Expr::Variable(s) => {
       let x =
@@ -597,7 +756,7 @@ impl Ctx {
         | Some(&Referent::Local(v)) => self.out.emit(Inst::GetLocal(v)),
         | Some(&Referent::Value(x)) => x,
         };
-      into.yield_value(x, self)
+      self.yield_value(x, into)
     }
     }
   }
@@ -705,7 +864,7 @@ impl Ctx {
         self.compile_expr_list_tail(xs);
       }
       }
-      into.yield_point_list(0, self)
+      self.yield_point_list(0, into)
     }
     | &Stmt::Continue => {
       match self.loops.kind {
@@ -717,7 +876,7 @@ impl Ctx {
         let _ = self.out.emit(Inst::Jump(head.instp));
       }
       }
-      into.yield_point_list(0, self)
+      self.yield_point_list(0, into)
     }
     | &Stmt::Let(ref ss, ref xs) => {
       let n = ss.len();
@@ -729,21 +888,21 @@ impl Ctx {
           self.scope.bind(s, Referent::Value(x));
         }
       }
-      into.yield_tuple(0, self)
+      self.yield_tuple(0, into)
     }
     | &Stmt::Ret(ref xs) => {
       self.compile_expr_list_tail(xs);
-      into.yield_point_list(0, self)
+      self.yield_point_list(0, into)
     }
     | &Stmt::SetLocal(s, ref x) => {
       let x = self.compile_expr(x, IntoValue);
       if let Some(&Referent::Local(v)) = self.scope.lookup(s) {
         let _ = self.out.emit(Inst::SetLocal(v, x));
-        into.yield_tuple(0, self)
+        self.yield_tuple(0, into)
       } else {
         // error, symbol does not refer to local variable
         let _ = self.out.emit(Inst::Fail);
-        into.yield_point_list(0, self)
+        self.yield_point_list(0, into)
       }
     }
     | &Stmt::SetLocalCompound(s, op, ref x) => {
@@ -752,25 +911,25 @@ impl Ctx {
         let y = self.out.emit(Inst::GetLocal(v));
         let z = self.out.emit_op2(op, y, x);
         let _ = self.out.emit(Inst::SetLocal(v, z));
-        into.yield_tuple(0, self)
+        self.yield_tuple(0, into)
       } else {
         // error, symbol does not refer to local variable
         let _ = self.out.emit(Inst::Fail);
-        into.yield_point_list(0, self)
+        self.yield_point_list(0, into)
       }
     }
     | &Stmt::SetField(ref x, s, ref y) => {
       let y = self.compile_expr(y, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let _ = self.out.emit(Inst::SetField(x, s, y));
-      into.yield_tuple(0, self)
+      self.yield_tuple(0, into)
     }
     | &Stmt::SetIndex(ref x, ref y, ref z) => {
       let y = self.compile_expr(y, IntoValue);
       let z = self.compile_expr(z, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let _ = self.out.emit(Inst::SetIndex(x, y, z));
-      into.yield_tuple(0, self)
+      self.yield_tuple(0, into)
     }
     | &Stmt::DefLocal(s, ref x) => {
       let x = self.compile_expr(x, IntoValue);
@@ -778,7 +937,7 @@ impl Ctx {
       if let Some(s) = s {
         self.scope.bind(s, Referent::Local(v));
       }
-      into.yield_tuple(0, self)
+      self.yield_tuple(0, into)
     }
     | &Stmt::While(ref x, ref ys) => {
       let p = self.out.emit_jump(0);
@@ -792,7 +951,7 @@ impl Ctx {
       self.compile_block(ys, IntoBackEdge(a));
       self.scope.leave();
       let n = self.loops.leave(&mut self.stack.point);
-      into.yield_point_list(1 + n, self)
+      self.yield_point_list(1 + n, into)
     }
     }
   }
@@ -840,7 +999,7 @@ impl Ctx {
         let x = self.compile_expr(x, IntoValue);
         self.stack.value.push(x);
       }
-      into.yield_tuple(xs.len(), self)
+      self.yield_tuple(xs.len(), into)
     }
   }
 
@@ -859,7 +1018,7 @@ impl Ctx {
 
   fn compile_block<I: IntoWhat>(&mut self, stmt_list: &[Stmt], into: I) -> I::What {
     match stmt_list.split_last() {
-    | None => into.yield_tuple(0, self),
+    | None => self.yield_tuple(0, into),
     | Some((y, xs)) => {
       self.scope.enter();
       for x in xs {
