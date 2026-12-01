@@ -62,10 +62,14 @@ struct Label {
   arity: usize,
 }
 
-enum LoopKind {
-  TopLevel,
-  NonTail { head: Label, break_count: usize },
-  Tail { head: Label },
+enum LoopExit {
+  Tail,
+  BreakCount(usize),
+}
+
+struct LoopInfo {
+  head: Label,
+  exit: LoopExit,
 }
 
 struct Ctx {
@@ -82,9 +86,8 @@ struct StackCtx {
 }
 
 struct LoopsCtx {
-  kind: LoopKind,
-  stack: Vec<LoopKind>,
-  break_stack: Vec<Point>,
+  loop_stack: Vec<LoopInfo>,
+  loop_break: Vec<Point>,
 }
 
 struct ScopeCtx {
@@ -304,41 +307,6 @@ impl IntoWhat for IntoBranch {
   }
 }
 */
-
-impl LoopsCtx {
-  fn enter(&mut self, head: Label) {
-    self.stack.push(replace(
-      &mut self.kind,
-      LoopKind::NonTail {
-        head,
-        break_count: 0,
-      },
-    ));
-  }
-
-  fn leave(&mut self, points: &mut Vec<Point>) -> usize {
-    match replace(&mut self.kind, self.stack.pop().unwrap()) {
-    | LoopKind::NonTail { break_count, .. } => {
-      for p in self.break_stack.pop_list(break_count) {
-        points.push(p);
-      }
-      break_count
-    }
-    | _ => unreachable!(),
-    }
-  }
-
-  fn enter_tail(&mut self, head: Label) {
-    self.stack.push(replace(&mut self.kind, LoopKind::Tail { head }));
-  }
-
-  fn leave_tail(&mut self) {
-    match replace(&mut self.kind, self.stack.pop().unwrap()) {
-    | LoopKind::Tail { .. } => (),
-    | _ => unreachable!(),
-    }
-  }
-}
 
 impl ScopeCtx {
   fn enter(&mut self) {
@@ -574,9 +542,8 @@ impl Ctx {
         other: Vec::new(),
       },
       loops: LoopsCtx {
-        kind: LoopKind::TopLevel,
-        stack: Vec::new(),
-        break_stack: Vec::new(),
+        loop_stack: Vec::new(),
+        loop_break: Vec::new(),
       },
       scope: ScopeCtx {
         table: HashMap::new(),
@@ -602,6 +569,32 @@ impl Ctx {
 
   fn yield_point_list<I: IntoWhat>(&mut self, n: usize, into: I) -> I::What {
     I::yield_point_list(self, n, into)
+  }
+
+  fn loop_enter(&mut self, is_tail: bool, head: Label) {
+    self.loops.loop_stack.push(
+      LoopInfo {
+        head,
+        exit: if is_tail { LoopExit::Tail } else { LoopExit::BreakCount(0) },
+      }
+    );
+  }
+
+  fn loop_leave(&mut self) -> usize {
+    match self.loops.loop_stack.pop() {
+    | Some(LoopInfo { exit: LoopExit::BreakCount(break_count), .. }) => {
+      for p in self.loops.loop_break.pop_list(break_count) {
+        self.stack.point.push(p);
+      }
+      break_count
+    }
+    | Some(LoopInfo { exit: LoopExit::Tail, .. }) => {
+      0
+    }
+    | _ => {
+      unreachable!()
+    }
+    }
   }
 
   fn compile_call<I: IntoWhat>(&mut self, f: &Expr, x: &[Expr], into: I) -> I::What {
@@ -683,11 +676,11 @@ impl Ctx {
     | &Expr::Loop(ref xs) => {
       let p = self.out.emit_jump(0);
       let a = self.out.emit_succ(p, 0);
-      self.loops.enter(a);
+      self.loop_enter(false, a);
       self.scope.enter();
       self.compile_block(xs, IntoBackEdge(a));
       self.scope.leave();
-      let n = self.loops.leave(&mut self.stack.point);
+      let n = self.loop_leave();
       self.yield_point_list(n, into)
     }
     | &Expr::Cmp(ref e) => {
@@ -797,11 +790,11 @@ impl Ctx {
     | &Expr::Loop(ref xs) => {
       let p = self.out.emit_jump(0);
       let a = self.out.emit_succ(p, 0);
-      self.loops.enter_tail(a);
+      self.loop_enter(true, a);
       self.scope.enter();
       self.compile_block(xs, IntoBackEdge(a));
       self.scope.leave();
-      self.loops.leave_tail();
+      assert!(self.loop_leave() == 0);
     }
     | &Expr::ShortCircuitAnd(ref e) => {
       let (ref x, ref y) = **e;
@@ -845,34 +838,34 @@ impl Ctx {
     match stmt {
     | &Stmt::ExprList(ref xs) => self.compile_expr_list(xs, into),
     | &Stmt::Break(ref xs) => {
-      match self.loops.kind {
-      | LoopKind::TopLevel => {
+      match self.loops.loop_stack.last_mut() {
+      | None => {
         // error, break is not inside loop
         let _ = self.out.emit(Inst::Fail);
       }
-      | LoopKind::NonTail { .. } => {
+      | Some(&mut LoopInfo { exit: LoopExit::BreakCount(_), .. }) => {
         let n = self.compile_expr_list(xs, IntoPointList);
-        let &mut LoopKind::NonTail { ref mut break_count, .. } = &mut self.loops.kind else {
+        let Some(&mut LoopInfo { exit: LoopExit::BreakCount(ref mut break_count), .. }) = self.loops.loop_stack.last_mut() else {
           unreachable!()
         };
         for p in self.stack.point.pop_list(n) {
-          self.loops.break_stack.push(p);
+          self.loops.loop_break.push(p);
           *break_count += 1;
         }
       }
-      | LoopKind::Tail { .. } => {
+      | Some(&mut LoopInfo { exit: LoopExit::Tail, .. }) => {
         self.compile_expr_list_tail(xs);
       }
       }
       self.yield_point_list(0, into)
     }
     | &Stmt::Continue => {
-      match self.loops.kind {
-      | LoopKind::TopLevel => {
+      match self.loops.loop_stack.last_mut() {
+      | None => {
         // error, break is not inside loop
         let _ = self.out.emit(Inst::Fail);
       }
-      | LoopKind::NonTail { head, .. } | LoopKind::Tail { head } => {
+      | Some(&mut LoopInfo { head, .. }) => {
         let _ = self.out.emit(Inst::Jump(head.instp));
       }
       }
@@ -946,11 +939,11 @@ impl Ctx {
       let q = self.out.emit_cond(x);
       self.stack.point.push(q.0);
       let _ = self.out.emit_succ(q.1, 0);
-      self.loops.enter(a);
+      self.loop_enter(false, a);
       self.scope.enter();
       self.compile_block(ys, IntoBackEdge(a));
       self.scope.leave();
-      let n = self.loops.leave(&mut self.stack.point);
+      let n = self.loop_leave();
       self.yield_point_list(1 + n, into)
     }
     }
@@ -969,11 +962,11 @@ impl Ctx {
       let _ = self.out.emit_succ(q.0, 0);
       let _ = self.out.emit(Inst::Ret);
       let _ = self.out.emit_succ(q.1, 0);
-      self.loops.enter_tail(a);
+      self.loop_enter(true, a);
       self.scope.enter();
       self.compile_block(ys, IntoBackEdge(a));
       self.scope.leave();
-      self.loops.leave_tail();
+      assert!(self.loop_leave() == 0);
     }
     | &Stmt::Break(..) | &Stmt::Continue | &Stmt::Ret(..) => {
       let n = self.compile_stmt(stmt, IntoPointList);
