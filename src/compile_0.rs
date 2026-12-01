@@ -56,7 +56,7 @@ struct Point {
 #[derive(Clone, Copy)]
 enum PointKind {
   Jump { arity: usize },
-  Cond { arity: usize, which: bool },
+  Cond { which: bool },
   Call,
 }
 
@@ -335,10 +335,10 @@ impl Out {
     let i = self.emit(Inst::Cond(value, DUMMY, DUMMY));
     ( Point {
         inst: i,
-        kind: PointKind::Cond { arity: 0, which: false }, },
+        kind: PointKind::Cond { which: false }, },
       Point {
         inst: i,
-        kind: PointKind::Cond { arity: 0, which: true }, }, )
+        kind: PointKind::Cond { which: true }, }, )
   }
 
   fn emit_label(&mut self, arity: usize) -> Label {
@@ -347,26 +347,44 @@ impl Out {
     Label { inst: i, arity }
   }
 
-  /*
-    if let Some(n) = p.arity && n != a.arity {
-      // arity mismatch
-      self.code[p.inst] = Inst::Fail;
-    } else {
-      */
-
   fn patch(&mut self, p: Point, a: Label) {
     match (&mut self.code[p.inst], p.kind) {
     | (&mut Inst::Jump(ref mut point), PointKind::Jump { arity }) if a.arity == arity => {
       *point = a.inst;
     }
-    | (&mut Inst::Cond(_, ref mut point, _), PointKind::Cond { arity, which: false }) if a.arity == arity => {
+    | (&mut Inst::Cond(_, ref mut point, _), PointKind::Cond { which: false }) if a.arity == 0 => {
       *point = a.inst;
     }
-    | (&mut Inst::Cond(_, _, ref mut point), PointKind::Cond { arity, which: true }) if a.arity == arity => {
+    | (&mut Inst::Cond(_, _, ref mut point), PointKind::Cond { which: true }) if a.arity == 0 => {
       *point = a.inst;
     }
     | (&mut Inst::Call(_, ref mut point), PointKind::Call) => {
       *point = a.inst;
+    }
+    | (_, _) => {
+      self.code[p.inst] = Inst::Fail;
+    }
+    }
+  }
+
+  fn patch_tail(&mut self, p: Point) {
+    let next_inst = self.code.len();
+    match (&mut self.code[p.inst], p.kind) {
+    | (&mut Inst::Jump(..), PointKind::Jump { .. }) => {
+      self.code[p.inst] = Inst::Ret;
+    }
+    | (&mut Inst::Cond(_, ref mut point, _), PointKind::Cond { which: false }) => {
+      *point = next_inst;
+      let _ = self.emit(Inst::Label(0, 0));
+      let _ = self.emit(Inst::Ret);
+    }
+    | (&mut Inst::Cond(_, _, ref mut point), PointKind::Cond { which: true }) => {
+      *point = next_inst;
+      let _ = self.emit(Inst::Label(0, 0));
+      let _ = self.emit(Inst::Ret);
+    }
+    | (&mut Inst::Call(f, _), PointKind::Call) => {
+      self.code[p.inst] = Inst::TailCall(f);
     }
     | (_, _) => {
       self.code[p.inst] = Inst::Fail;
@@ -379,16 +397,6 @@ impl Out {
     self.patch(p, a);
     a
   }
-
-  /*
-  fn emit_join(&mut self, arity: usize, ps: impl IntoIterator<Item = Point>) -> Label {
-    let a = self.emit_label(arity);
-    for p in ps {
-      self.patch(p, a);
-    }
-    a
-  }
-  */
 
   fn emit_puts(&mut self, xs: impl IntoIterator<Item = Value>) {
     let Inst::Label(_, n) = self.code[self.block_label] else {
