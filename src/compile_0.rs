@@ -26,7 +26,7 @@ pub fn compile(item_list: &[ast::Item]) -> ssa::Module {
         ctx.scope.bind(s, Referent::Value(x))
       }
     }
-    assert!(ctx.compile_block(&f.body, IntoCtrl(true)) == 0);
+    ctx.compile_block(&f.body, IntoTail);
     ctx.scope.leave();
     let len = ctx.out.code.len() - pos;
     ctx.out.funs.push(ssa::FunDef { name, pos, len });
@@ -69,7 +69,6 @@ struct Label {
 }
 
 struct LoopInfo {
-  is_tail: bool,
   head: Label,
   break_count: usize,
 }
@@ -107,8 +106,6 @@ struct Out {
 
 trait IntoWhat: Sized {
   type What;
-
-  fn is_tail(&self) -> bool { false }
 
   fn yield_value(_: &mut Ctx, _: Value, _: Self) -> Self::What;
 
@@ -217,45 +214,46 @@ impl IntoWhat for IntoNil {
   }
 }
 
-struct IntoCtrl(bool);
+struct IntoCtrl;
 
 impl IntoWhat for IntoCtrl {
   type What = usize;
 
-  fn is_tail(&self) -> bool {
-    self.0
+  fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
+    ctx.out.emit_puts([value]);
+    ctx.stack.point.push(ctx.out.emit_jump(1));
+    1
   }
 
-  fn yield_value(ctx: &mut Ctx, value: Value, into: Self) -> Self::What {
-    if into.0 {
-      ctx.out.emit_puts([value]);
-      let _ = ctx.out.emit(Inst::Ret);
-      0
-    } else {
-      ctx.out.emit_puts([value]);
-      ctx.stack.point.push(ctx.out.emit_jump(1));
-      1
-    }
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
+    ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
+    ctx.stack.point.push(ctx.out.emit_jump(arity));
+    1
   }
 
-  fn yield_tuple(ctx: &mut Ctx, arity: usize, into: Self) -> Self::What {
-    if into.0 {
-      ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
-      let _ = ctx.out.emit(Inst::Ret);
-      0
-    } else {
-      ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
-      ctx.stack.point.push(ctx.out.emit_jump(arity));
-      1
-    }
+  fn yield_point_list(_: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    point_count
+  }
+}
+
+struct IntoTail;
+
+impl IntoWhat for IntoTail {
+  type What = ();
+
+  fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
+    ctx.out.emit_puts([value]);
+    let _ = ctx.out.emit(Inst::Ret);
   }
 
-  fn yield_point_list(_: &mut Ctx, point_count: usize, into: Self) -> Self::What {
-    if into.0 {
-      assert!(point_count == 0);
-      0
-    } else {
-      point_count
+  fn yield_tuple(ctx: &mut Ctx, arity: usize, _: Self) -> Self::What {
+    ctx.out.emit_puts(ctx.stack.value.pop_list(arity));
+    let _ = ctx.out.emit(Inst::Ret);
+  }
+
+  fn yield_point_list(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
+    for p in ctx.stack.point.pop_list(point_count) {
+      ctx.out.patch_tail(p);
     }
   }
 }
@@ -282,6 +280,21 @@ impl IntoWhat for IntoBack {
       ctx.out.patch(p, into.0)
     }
   }
+}
+
+impl LoopsCtx {
+  fn enter(&mut self, head: Label) {
+    self.info.push(LoopInfo { head, break_count: 0 });
+  }
+
+  fn leave(&mut self, point_stack: &mut Vec<Point>) -> usize {
+    let n = self.info.pop().unwrap().break_count;
+    for p in self.exit.pop_list(n) {
+      point_stack.push(p);
+    }
+    n
+  }
+
 }
 
 impl ScopeCtx {
@@ -392,6 +405,10 @@ impl Out {
     }
   }
 
+  fn patch_fail(&mut self, p: Point) {
+    self.code[p.inst] = Inst::Fail;
+  }
+
   fn emit_succ(&mut self, p: Point, n: usize) -> Label {
     let a = self.emit_label(n);
     self.patch(p, a);
@@ -498,27 +515,9 @@ impl Ctx {
     I::yield_point_list(self, n, into)
   }
 
-  fn loop_enter(&mut self, is_tail: bool, head: Label) {
-    self.loops.info.push(
-      LoopInfo {
-        is_tail,
-        head,
-        break_count: 0,
-      }
-    );
-  }
-
-  fn loop_leave(&mut self) -> usize {
-    let n = self.loops.info.pop().unwrap().break_count;
-    for p in self.loops.exit.pop_list(n) {
-      self.stack.point.push(p);
-    }
-    n
-  }
-
   fn compile_expr<I: IntoWhat>(&mut self, expr: &Expr, into: I) -> I::What {
-    match (expr, into.is_tail()) {
-    | (&Expr::Call(ref e), false) => {
+    match expr {
+    | &Expr::Call(ref e) => {
       let (ref f, ref x) = **e;
       for x in x.iter() {
         let x = self.compile_expr(x, IntoValue);
@@ -529,107 +528,86 @@ impl Ctx {
       self.stack.point.push(self.out.emit_call(f));
       self.yield_point_list(1, into)
     }
-    | (&Expr::Call(ref e), true) => {
-      let (ref f, ref x) = **e;
-      for x in x.iter() {
-        let x = self.compile_expr(x, IntoValue);
-        self.stack.value.push(x);
-      }
-      let f = self.compile_expr(f, IntoValue); // NB: evaluated *after* args
-      self.out.emit_puts(self.stack.value.pop_list(x.len()));
-      let _ = self.out.emit(Inst::TailCall(f));
-      self.yield_point_list(0, into)
-    }
-    | (&Expr::Fail, _) => {
+    | &Expr::Fail => {
       let _ = self.out.emit(Inst::Fail);
       self.yield_point_list(0, into)
     }
-    | (&Expr::If(ref e), false) => {
+    | &Expr::If(ref e) => {
       let (ref x, ref ys) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       self.stack.point.push(p.0); // false
       let _ = self.out.emit_succ(p.1, 0); // true
-      let n = self.compile_block(ys, IntoCtrl(false));
+      let n = self.compile_block(ys, IntoCtrl);
       self.yield_point_list(1 + n, into)
     }
-    | (&Expr::If(ref e), true) => {
-      let (ref x, ref ys) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0); // false
-      let _ = self.out.emit(Inst::Ret);
-      let _ = self.out.emit_succ(p.1, 0);
-      let _ = self.compile_block(ys, IntoCtrl(true));
-      self.yield_point_list(0, into)
-    }
-    | (&Expr::IfElse(ref e), is_tail) => {
+    | &Expr::IfElse(ref e) => {
       let (ref x, ref ys, ref zs) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       let _ = self.out.emit_succ(p.0, 0); // false
-      let m = self.compile_block(zs, IntoCtrl(is_tail));
+      let m = self.compile_block(zs, IntoCtrl);
       let _ = self.out.emit_succ(p.1, 0); // true
-      let n = self.compile_block(ys, IntoCtrl(is_tail));
+      let n = self.compile_block(ys, IntoCtrl);
       self.yield_point_list(m + n, into)
     }
-    | (&Expr::GetField(ref e), _) => {
+    | &Expr::GetField(ref e) => {
       let (ref x, s) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit(Inst::GetField(x, s));
       self.yield_value(y, into)
     }
-    | (&Expr::GetIndex(ref e), _) => {
+    | &Expr::GetIndex(ref e) => {
       let (ref x, ref y) = **e;
       let y = self.compile_expr(y, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let z = self.out.emit(Inst::GetIndex(x, y));
       self.yield_value(z, into)
     }
-    | (&Expr::LiteralBool(x), _) => {
+    | &Expr::LiteralBool(x) => {
       let y = self.out.emit(Inst::ConstBool(x));
       self.yield_value(y, into)
     }
-    | (&Expr::LiteralI64(x), _) => {
+    | &Expr::LiteralI64(x) => {
       let y = self.out.emit(Inst::ConstI64(x));
       self.yield_value(y, into)
     }
-    | (&Expr::Loop(ref xs), is_tail) => {
+    | &Expr::Loop(ref xs) => {
       let p = self.out.emit_jump(0);
       let a = self.out.emit_succ(p, 0);
-      self.loop_enter(is_tail, a);
+      self.loops.enter(a);
       self.scope.enter();
       self.compile_block(xs, IntoBack(a));
       self.scope.leave();
-      let n = self.loop_leave();
+      let n = self.loops.leave(&mut self.stack.point);
       self.yield_point_list(n, into)
     }
-    | (&Expr::Cmp(ref e), _) => {
+    | &Expr::Cmp(ref e) => {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
       let z = self.out.emit_cmp(op, x, y);
       self.yield_value(z, into)
     }
-    | (&Expr::Not(ref x), _) => {
+    | &Expr::Not(ref x) => {
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit(Inst::Not(x));
       self.yield_value(y, into)
     }
-    | (&Expr::Op1(ref e), _) => {
+    | &Expr::Op1(ref e) => {
       let (op, ref x) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.out.emit_op1(op, x);
       self.yield_value(y, into)
     }
-    | (&Expr::Op2(ref e), _) => {
+    | &Expr::Op2(ref e) => {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
       let z = self.out.emit_op2(op, x, y);
       self.yield_value(z, into)
     }
-    | (&Expr::ShortCircuitAnd(ref e), false) => {
+    | &Expr::ShortCircuitAnd(ref e) => {
       let (ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
@@ -638,46 +616,22 @@ impl Ctx {
       self.out.emit_puts([z]);
       self.stack.point.push(self.out.emit_jump(1));
       let _ = self.out.emit_succ(p.1, 0);
-      let n = self.compile_expr(y, IntoCtrl(false));
+      let n = self.compile_expr(y, IntoCtrl);
       self.yield_point_list(1 + n, into)
     }
-    | (&Expr::ShortCircuitAnd(ref e), true) => {
+    | &Expr::ShortCircuitOr(ref e) => {
       let (ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
       let _ = self.out.emit_succ(p.0, 0);
-      let z = self.out.emit(Inst::ConstBool(false));
-      self.out.emit_puts([z]);
-      let _ = self.out.emit(Inst::Ret);
-      let _ = self.out.emit_succ(p.1, 0);
-      let _ = self.compile_expr(y, IntoCtrl(true));
-      self.yield_point_list(0, into)
-    }
-    | (&Expr::ShortCircuitOr(ref e), false) => {
-      let (ref x, ref y) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0);
-      let n = self.compile_expr(y, IntoCtrl(false));
+      let n = self.compile_expr(y, IntoCtrl);
       let _ = self.out.emit_succ(p.1, 0);
       let z = self.out.emit(Inst::ConstBool(true));
       self.out.emit_puts([z]);
       self.stack.point.push(self.out.emit_jump(1));
       self.yield_point_list(n + 1, into)
     }
-    | (&Expr::ShortCircuitOr(ref e), true) => {
-      let (ref x, ref y) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0);
-      let _ = self.compile_expr(y, IntoCtrl(true));
-      let _ = self.out.emit_succ(p.1, 0);
-      let z = self.out.emit(Inst::ConstBool(true));
-      self.out.emit_puts([z]);
-      let _ = self.out.emit(Inst::Ret);
-      self.yield_point_list(0, into)
-    }
-    | (&Expr::Variable(s), _) => {
+    | &Expr::Variable(s) => {
       let x =
         match self.scope.lookup(s) {
         | None => self.out.emit(Inst::Const(s)),
@@ -690,39 +644,41 @@ impl Ctx {
   }
 
   fn compile_stmt<I: IntoWhat>(&mut self, stmt: &Stmt, into: I) -> I::What {
-    match (stmt, into.is_tail()) {
-    | (&Stmt::ExprList(ref xs), _) => {
+    match stmt {
+    | &Stmt::ExprList(ref xs) => {
       self.compile_expr_list(xs, into)
     }
-    | (&Stmt::Break(ref xs), _) => {
-      match self.loops.info.last() {
+    | &Stmt::Break(ref xs) => {
+      let n = self.compile_expr_list(xs, IntoCtrl);
+      match self.loops.info.last_mut() {
       | None => {
         // error, break is not inside loop
-        let _ = self.out.emit(Inst::Fail);
+        for p in self.stack.point.pop_list(n) {
+          self.out.patch_fail(p);
+        }
       }
-      | Some(loop_info) => {
-        let n = self.compile_expr_list(xs, IntoCtrl(loop_info.is_tail));
+      | Some(ref mut info) => {
         for p in self.stack.point.pop_list(n) {
           self.loops.exit.push(p);
         }
-        self.loops.info.last_mut().unwrap().break_count += n;
+        info.break_count += n;
       }
       }
       self.yield_point_list(0, into)
     }
-    | (&Stmt::Continue, _) => {
+    | &Stmt::Continue => {
       match self.loops.info.last() {
       | None => {
         // error, break is not inside loop
         let _ = self.out.emit(Inst::Fail);
       }
-      | Some(loop_info) => {
-        let _ = self.out.emit(Inst::Jump(loop_info.head.inst));
+      | Some(info) => {
+        let _ = self.out.emit(Inst::Jump(info.head.inst));
       }
       }
       self.yield_point_list(0, into)
     }
-    | (&Stmt::Let(ref ss, ref xs), _) => {
+    | &Stmt::Let(ref ss, ref xs) => {
       let n = ss.len();
       self.compile_expr_list(xs, IntoTuple(n));
       // NB: we bind from left to right, so later bindings shadow earlier
@@ -734,11 +690,11 @@ impl Ctx {
       }
       self.yield_tuple(0, into)
     }
-    | (&Stmt::Ret(ref xs), _) => {
-      assert!(self.compile_expr_list(xs, IntoCtrl(true)) == 0);
+    | &Stmt::Ret(ref xs) => {
+      self.compile_expr_list(xs, IntoTail);
       self.yield_point_list(0, into)
     }
-    | (&Stmt::SetLocal(s, ref x), _) => {
+    | &Stmt::SetLocal(s, ref x) => {
       let x = self.compile_expr(x, IntoValue);
       if let Some(&Referent::Local(v)) = self.scope.lookup(s) {
         let _ = self.out.emit(Inst::SetLocal(v, x));
@@ -749,7 +705,7 @@ impl Ctx {
         self.yield_point_list(0, into)
       }
     }
-    | (&Stmt::SetLocalCompound(s, op, ref x), _) => {
+    | &Stmt::SetLocalCompound(s, op, ref x) => {
       let x = self.compile_expr(x, IntoValue);
       if let Some(&Referent::Local(v)) = self.scope.lookup(s) {
         let y = self.out.emit(Inst::GetLocal(v));
@@ -762,20 +718,20 @@ impl Ctx {
         self.yield_point_list(0, into)
       }
     }
-    | (&Stmt::SetField(ref x, s, ref y), _) => {
+    | &Stmt::SetField(ref x, s, ref y) => {
       let y = self.compile_expr(y, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let _ = self.out.emit(Inst::SetField(x, s, y));
       self.yield_tuple(0, into)
     }
-    | (&Stmt::SetIndex(ref x, ref y, ref z), _) => {
+    | &Stmt::SetIndex(ref x, ref y, ref z) => {
       let y = self.compile_expr(y, IntoValue);
       let z = self.compile_expr(z, IntoValue);
       let x = self.compile_expr(x, IntoValue);
       let _ = self.out.emit(Inst::SetIndex(x, y, z));
       self.yield_tuple(0, into)
     }
-    | (&Stmt::DefLocal(s, ref x), _) => {
+    | &Stmt::DefLocal(s, ref x) => {
       let x = self.compile_expr(x, IntoValue);
       let v = self.out.emit(Inst::DefLocal(x));
       if let Some(s) = s {
@@ -783,34 +739,19 @@ impl Ctx {
       }
       self.yield_tuple(0, into)
     }
-    | (&Stmt::While(ref x, ref ys), false) => {
+    | &Stmt::While(ref x, ref ys) => {
       let p = self.out.emit_jump(0);
       let a = self.out.emit_succ(p, 0);
       let x = self.compile_expr(x, IntoValue);
       let q = self.out.emit_cond(x);
       self.stack.point.push(q.0);
       let _ = self.out.emit_succ(q.1, 0);
-      self.loop_enter(false, a);
+      self.loops.enter(a);
       self.scope.enter();
       self.compile_block(ys, IntoBack(a));
       self.scope.leave();
-      let n = self.loop_leave();
+      let n = self.loops.leave(&mut self.stack.point);
       self.yield_point_list(1 + n, into)
-    }
-    | (&Stmt::While(ref x, ref ys), true) => {
-      let p = self.out.emit_jump(0);
-      let a = self.out.emit_succ(p, 0);
-      let x = self.compile_expr(x, IntoValue);
-      let q = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(q.0, 0);
-      let _ = self.out.emit(Inst::Ret);
-      let _ = self.out.emit_succ(q.1, 0);
-      self.loop_enter(true, a);
-      self.scope.enter();
-      self.compile_block(ys, IntoBack(a));
-      self.scope.leave();
-      assert!(self.loop_leave() == 0);
-      self.yield_point_list(0, into)
     }
     }
   }
