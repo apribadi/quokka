@@ -269,7 +269,7 @@ impl<'a, 'b> Parser<'a, 'b> {
     | Token::BitXor => {
       self.next();
       self.parse_expr_prec(Priority::Unary);
-      self.on_op1(Op1::BitComplement);
+      self.on_op1(Op1::BitNot);
     }
     | Token::Sub => {
       self.next();

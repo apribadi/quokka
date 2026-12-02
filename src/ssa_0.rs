@@ -64,7 +64,7 @@ pub enum Cmp {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Op1 {
-  BitComplement,
+  BitNot,
   Neg,
 }
 
@@ -95,7 +95,7 @@ impl std::fmt::Display for Cmp {
 impl std::fmt::Display for Op1 {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     match self {
-    | Self::BitComplement => write!(f, "^"),
+    | Self::BitNot => write!(f, "^"),
     | Self::Neg => write!(f, "-"),
     }
   }

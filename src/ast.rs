@@ -66,8 +66,8 @@ pub enum Cmp {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Op1 {
-  BitComplement, // ^ a
-  Neg,           // - a
+  BitNot, // ^ a
+  Neg,    // - a
 }
 
 #[derive(Clone, Copy, Debug)]

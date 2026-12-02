@@ -8,6 +8,7 @@ mod test_fib;
 mod test_if;
 mod test_lexer;
 mod test_loop;
+mod test_math;
 mod test_projection;
 mod test_tail;
 mod util;
