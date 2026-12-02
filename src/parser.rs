@@ -309,12 +309,12 @@ impl<'a, 'b> Parser<'a, 'b> {
 
     loop {
       match self.token() {
-      | Token::ShortCircuitOr if p <= Priority::ShortCircuitOr => {
+      | Token::ShortCircuitOr if p < Priority::ShortCircuitOr => {
         self.next();
         self.parse_expr_prec(Priority::ShortCircuitOr);
         self.on_short_circuit_or();
       }
-      | Token::ShortCircuitAnd if p <= Priority::ShortCircuitAnd => {
+      | Token::ShortCircuitAnd if p < Priority::ShortCircuitAnd => {
         self.next();
         self.parse_expr_prec(Priority::ShortCircuitAnd);
         self.on_short_circuit_and();
