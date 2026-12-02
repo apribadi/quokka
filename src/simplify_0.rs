@@ -78,7 +78,7 @@ pub fn simplify(module: Module) -> Module {
           }
           i = g.next[&i];
           has_prev = true;
-          std::mem::swap(&mut arg, &mut out);
+          swap(&mut arg, &mut out);
         }
       }
     }

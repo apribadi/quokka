@@ -83,7 +83,8 @@ struct Ctx {
 struct StackCtx {
   value: Vec<Value>,
   point: Vec<Point>,
-  // other: Vec<Point>,
+  cond0: Vec<Point>,
+  cond1: Vec<Point>,
 }
 
 struct LoopsCtx {
@@ -415,6 +416,12 @@ impl Out {
     a
   }
 
+  fn emit_join(&mut self, n: usize, ps: impl IntoIterator<Item = Point>) -> Label {
+    let a = self.emit_label(n);
+    for p in ps { self.patch(p, a); }
+    a
+  }
+
   fn emit_puts(&mut self, xs: impl IntoIterator<Item = Value>) {
     let Inst::Label(_, n) = self.code[self.block_label] else {
       unreachable!()
@@ -458,22 +465,20 @@ impl Out {
       };
     self.emit(Inst::Op1(op, x))
   }
+}
 
-  fn emit_op2(&mut self, op: ast::Op2, x: Value, y: Value) -> Value {
-    let op =
-      match op {
-      | ast::Op2::Add => ssa::Op2::Add,
-      | ast::Op2::BitAnd => ssa::Op2::BitAnd,
-      | ast::Op2::BitOr => ssa::Op2::BitOr,
-      | ast::Op2::BitXor => ssa::Op2::BitXor,
-      | ast::Op2::Div => ssa::Op2::Div,
-      | ast::Op2::Mul => ssa::Op2::Mul,
-      | ast::Op2::Rem => ssa::Op2::Rem,
-      | ast::Op2::Shl => ssa::Op2::Shl,
-      | ast::Op2::Shr => ssa::Op2::Shr,
-      | ast::Op2::Sub => ssa::Op2::Sub,
-      };
-    self.emit(Inst::Op2(op, x, y))
+fn compile_op2(op: ast::Op2) -> ssa::Op2 {
+  match op {
+  | ast::Op2::Add => ssa::Op2::Add,
+  | ast::Op2::BitAnd => ssa::Op2::BitAnd,
+  | ast::Op2::BitOr => ssa::Op2::BitOr,
+  | ast::Op2::BitXor => ssa::Op2::BitXor,
+  | ast::Op2::Div => ssa::Op2::Div,
+  | ast::Op2::Mul => ssa::Op2::Mul,
+  | ast::Op2::Rem => ssa::Op2::Rem,
+  | ast::Op2::Shl => ssa::Op2::Shl,
+  | ast::Op2::Shr => ssa::Op2::Shr,
+  | ast::Op2::Sub => ssa::Op2::Sub,
   }
 }
 
@@ -483,7 +488,8 @@ impl Ctx {
       stack: StackCtx {
         value: Vec::new(),
         point: Vec::new(),
-        // other: Vec::new(),
+        cond0: Vec::new(),
+        cond1: Vec::new(),
       },
       loops: LoopsCtx {
         info: Vec::new(),
@@ -534,20 +540,18 @@ impl Ctx {
     }
     | &Expr::If(ref e) => {
       let (ref x, ref ys) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      self.stack.point.push(p.0); // false
-      let _ = self.out.emit_succ(p.1, 0); // true
+      let x = self.compile_expr_cond(x);
+      self.stack.point.extend(self.stack.cond0.pop_list(x.0)); // false
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1)); // true
       let n = self.compile_block(ys, IntoCtrl);
-      self.yield_ctrl(1 + n, into)
+      self.yield_ctrl(x.0 + n, into)
     }
     | &Expr::IfElse(ref e) => {
       let (ref x, ref ys, ref zs) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0); // false
+      let x = self.compile_expr_cond(x);
+      let _ = self.out.emit_join(0, self.stack.cond0.pop_list(x.0)); // false
       let m = self.compile_block(zs, IntoCtrl);
-      let _ = self.out.emit_succ(p.1, 0); // true
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1)); // true
       let n = self.compile_block(ys, IntoCtrl);
       self.yield_ctrl(m + n, into)
     }
@@ -604,7 +608,7 @@ impl Ctx {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
-      let z = self.out.emit_op2(op, x, y);
+      let z = self.out.emit(Inst::Op2(compile_op2(op), x, y));
       self.yield_value(z, into)
     }
     | &Expr::ShortCircuitAnd(ref e) => {
@@ -639,6 +643,46 @@ impl Ctx {
         | Some(&Referent::Value(x)) => x,
         };
       self.yield_value(x, into)
+    }
+    }
+  }
+
+  fn compile_expr_cond(&mut self, expr: &Expr) -> (usize, usize) {
+    match expr {
+    | &Expr::LiteralBool(false) => {
+      self.stack.cond0.push(self.out.emit_jump(0));
+      (1, 0)
+    }
+    | &Expr::LiteralBool(true) => {
+      self.stack.cond1.push(self.out.emit_jump(0));
+      (0, 1)
+    }
+    | &Expr::Not(ref x) => {
+      swap(&mut self.stack.cond0, &mut self.stack.cond1);
+      let x = self.compile_expr_cond(x);
+      swap(&mut self.stack.cond0, &mut self.stack.cond1);
+      (x.1, x.0)
+    }
+    | &Expr::ShortCircuitAnd(ref e) => {
+      let (ref x, ref y) = **e;
+      let x = self.compile_expr_cond(x);
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1));
+      let y = self.compile_expr_cond(y);
+      (x.0 + y.0, y.1)
+    }
+    | &Expr::ShortCircuitOr(ref e) => {
+      let (ref x, ref y) = **e;
+      let x = self.compile_expr_cond(x);
+      let _ = self.out.emit_join(0, self.stack.cond0.pop_list(x.0));
+      let y = self.compile_expr_cond(y);
+      (y.0, x.1 + y.1)
+    }
+    | x => {
+      let x = self.compile_expr(x, IntoValue);
+      let p = self.out.emit_cond(x);
+      self.stack.cond0.push(p.0);
+      self.stack.cond1.push(p.1);
+      (1, 1)
     }
     }
   }
@@ -709,7 +753,7 @@ impl Ctx {
       let x = self.compile_expr(x, IntoValue);
       if let Some(&Referent::Local(v)) = self.scope.lookup(s) {
         let y = self.out.emit(Inst::GetLocal(v));
-        let z = self.out.emit_op2(op, y, x);
+        let z = self.out.emit(Inst::Op2(compile_op2(op), y, x));
         let _ = self.out.emit(Inst::SetLocal(v, z));
         self.yield_tuple(0, into)
       } else {
@@ -742,10 +786,9 @@ impl Ctx {
     | &Stmt::While(ref x, ref ys) => {
       let p = self.out.emit_jump(0);
       let a = self.out.emit_succ(p, 0);
-      let x = self.compile_expr(x, IntoValue);
-      let q = self.out.emit_cond(x);
-      self.stack.point.push(q.0);
-      let _ = self.out.emit_succ(q.1, 0);
+      let x = self.compile_expr_cond(x);
+      self.stack.point.extend(self.stack.cond0.pop_list(x.0));
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1));
       self.loops.enter(a);
       self.scope.enter();
       self.compile_block(ys, IntoBack(a));

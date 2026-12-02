@@ -63,7 +63,7 @@ fn test_if() {
 }
 
 #[test]
-fn test_short_circuit_and() {
+fn test_if_short_circuit_and() {
   let mut out = String::new();
 
   test(
@@ -85,36 +85,24 @@ fn test_short_circuit_and() {
       %1 = POP 0
       %2 = POP 1
       %3 = POP 2
-      %4 COND %1 ==> %5 %9
-      %5 LABEL 0 1
-      %6 = false
-      %7 PUT 0 %6
-      %8 JUMP ==> %18
-      %9 LABEL 0 0
-      %10 COND %2 ==> %11 %15
-      %11 LABEL 0 1
-      %12 = false
-      %13 PUT 0 %12
-      %14 JUMP ==> %18
-      %15 LABEL 0 1
-      %16 PUT 0 %3
-      %17 JUMP ==> %18
-      %18 LABEL 1 0
-      %19 = POP 0
-      %20 COND %19 ==> %21 %25
-      %21 LABEL 0 1
-      %22 = 2
-      %23 PUT 0 %22
-      %24 RET
-      %25 LABEL 0 1
-      %26 = 1
-      %27 PUT 0 %26
-      %28 RET
+      %4 COND %1 ==> %9 %5
+      %5 LABEL 0 0
+      %6 COND %2 ==> %9 %7
+      %7 LABEL 0 0
+      %8 COND %3 ==> %9 %13
+      %9 LABEL 0 1
+      %10 = 2
+      %11 PUT 0 %10
+      %12 RET
+      %13 LABEL 0 1
+      %14 = 1
+      %15 PUT 0 %14
+      %16 RET
   "#]].assert_eq(out.drain(..).as_ref());
 }
 
 #[test]
-fn test_short_circuit_or() {
+fn test_if_short_circuit_or() {
   let mut out = String::new();
 
   test(
@@ -136,30 +124,113 @@ fn test_short_circuit_or() {
       %1 = POP 0
       %2 = POP 1
       %3 = POP 2
-      %4 COND %1 ==> %5 %14
+      %4 COND %1 ==> %5 %13
       %5 LABEL 0 0
-      %6 COND %2 ==> %7 %10
+      %6 COND %2 ==> %7 %13
+      %7 LABEL 0 0
+      %8 COND %3 ==> %9 %13
+      %9 LABEL 0 1
+      %10 = 2
+      %11 PUT 0 %10
+      %12 RET
+      %13 LABEL 0 1
+      %14 = 1
+      %15 PUT 0 %14
+      %16 RET
+  "#]].assert_eq(out.drain(..).as_ref());
+}
+
+#[test]
+fn test_if_const() {
+  let mut out = String::new();
+
+  test(
+    &mut out,
+    "
+    fun foo() {
+      if (true) {
+        1
+      } else {
+        2
+      }
+    }
+  ",
+  );
+
+  expect![[r#"
+      === fun foo ===
+      %0 LABEL 0 0
+      %1 = 1
+      %2 PUT 0 %1
+      %3 RET
+  "#]].assert_eq(out.drain(..).as_ref());
+}
+
+#[test]
+fn test_if_not() {
+  let mut out = String::new();
+
+  test(
+    &mut out,
+    "
+    fun foo(x) {
+      if (! x) {
+        1
+      } else {
+        2
+      }
+    }
+  ",
+  );
+
+  expect![[r#"
+      === fun foo ===
+      %0 LABEL 1 0
+      %1 = POP 0
+      %2 COND %1 ==> %7 %3
+      %3 LABEL 0 1
+      %4 = 2
+      %5 PUT 0 %4
+      %6 RET
       %7 LABEL 0 1
-      %8 PUT 0 %3
-      %9 JUMP ==> %18
+      %8 = 1
+      %9 PUT 0 %8
+      %10 RET
+  "#]].assert_eq(out.drain(..).as_ref());
+}
+
+#[test]
+fn test_if_simplify() {
+  let mut out = String::new();
+
+  test(
+    &mut out,
+    "
+    fun foo(x, y) {
+      if (! x && ! y) {
+        1
+      } else {
+        2
+      }
+    }
+  ",
+  );
+
+  expect![[r#"
+      === fun foo ===
+      %0 LABEL 2 0
+      %1 = POP 0
+      %2 = POP 1
+      %3 COND %1 ==> %4 %6
+      %4 LABEL 0 0
+      %5 COND %2 ==> %10 %6
+      %6 LABEL 0 1
+      %7 = 2
+      %8 PUT 0 %7
+      %9 RET
       %10 LABEL 0 1
-      %11 = true
+      %11 = 1
       %12 PUT 0 %11
-      %13 JUMP ==> %18
-      %14 LABEL 0 1
-      %15 = true
-      %16 PUT 0 %15
-      %17 JUMP ==> %18
-      %18 LABEL 1 0
-      %19 = POP 0
-      %20 COND %19 ==> %21 %25
-      %21 LABEL 0 1
-      %22 = 2
-      %23 PUT 0 %22
-      %24 RET
-      %25 LABEL 0 1
-      %26 = 1
-      %27 PUT 0 %26
-      %28 RET
+      %13 RET
   "#]].assert_eq(out.drain(..).as_ref());
 }
