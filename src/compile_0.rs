@@ -436,34 +436,29 @@ impl Out {
     };
     *n = i;
   }
+}
 
-  fn emit_cmp(&mut self, op: ast::Cmp, x: Value, y: Value) -> Value {
-    let op =
-      match op {
-      | ast::Cmp::Eq => ssa::Cmp::Eq,
-      | ast::Cmp::Le => ssa::Cmp::Le,
-      | ast::Cmp::Lt => ssa::Cmp::Lt,
-      | ast::Cmp::Ne => {
-        let z = self.emit(Inst::Cmp(ssa::Cmp::Eq, x, y));
-        return self.emit(Inst::Not(z));
-      }
-      | ast::Cmp::Ge => {
-        return self.emit(Inst::Cmp(ssa::Cmp::Le, y, x));
-      }
-      | ast::Cmp::Gt => {
-        return self.emit(Inst::Cmp(ssa::Cmp::Lt, y, x));
-      }
-      };
-    self.emit(Inst::Cmp(op, x, y))
+
+fn compile_cmp(op: ast::Cmp) ->
+  ( ssa::Cmp
+  , bool // flip args
+  , bool // flip out
+  )
+{
+  match op {
+  | ast::Cmp::Eq => (ssa::Cmp::Eq, false, false),
+  | ast::Cmp::Le => (ssa::Cmp::Le, false, false),
+  | ast::Cmp::Lt => (ssa::Cmp::Lt, false, false),
+  | ast::Cmp::Ne => (ssa::Cmp::Eq, false, true),
+  | ast::Cmp::Ge => (ssa::Cmp::Le, true, false),
+  | ast::Cmp::Gt => (ssa::Cmp::Lt, true, false),
   }
+}
 
-  fn emit_op1(&mut self, op: ast::Op1, x: Value) -> Value {
-    let op =
-      match op {
-      | ast::Op1::BitNot => ssa::Op1::BitNot,
-      | ast::Op1::Neg => ssa::Op1::Neg,
-      };
-    self.emit(Inst::Op1(op, x))
+fn compile_op1(op: ast::Op1) -> ssa::Op1 {
+  match op {
+  | ast::Op1::BitNot => ssa::Op1::BitNot,
+  | ast::Op1::Neg => ssa::Op1::Neg,
   }
 }
 
@@ -590,7 +585,10 @@ impl Ctx {
       let (op, ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let y = self.compile_expr(y, IntoValue);
-      let z = self.out.emit_cmp(op, x, y);
+      let (op, flip_arg, flip_out) = compile_cmp(op);
+      let (x, y) = if flip_arg { (y, x) } else { (x, y) };
+      let z = self.out.emit(Inst::Cmp(op, x, y));
+      let z = if flip_out { self.out.emit(Inst::Not(z)) } else { z };
       self.yield_value(z, into)
     }
     | &Expr::Not(ref x) => {
@@ -601,7 +599,7 @@ impl Ctx {
     | &Expr::Op1(ref e) => {
       let (op, ref x) = **e;
       let x = self.compile_expr(x, IntoValue);
-      let y = self.out.emit_op1(op, x);
+      let y = self.out.emit(Inst::Op1(compile_op1(op), x));
       self.yield_value(y, into)
     }
     | &Expr::Op2(ref e) => {
@@ -612,6 +610,7 @@ impl Ctx {
       self.yield_value(z, into)
     }
     | &Expr::ShortCircuitAnd(ref e) => {
+      // TODO: use compile_expr_cond ??
       let (ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
@@ -624,6 +623,7 @@ impl Ctx {
       self.yield_ctrl(1 + n, into)
     }
     | &Expr::ShortCircuitOr(ref e) => {
+      // TODO: use compile_expr_cond ??
       let (ref x, ref y) = **e;
       let x = self.compile_expr(x, IntoValue);
       let p = self.out.emit_cond(x);
@@ -656,6 +656,23 @@ impl Ctx {
     | &Expr::LiteralBool(true) => {
       self.stack.cond1.push(self.out.emit_jump(0));
       (0, 1)
+    }
+    | &Expr::Cmp(ref e) => {
+      let (op, ref x, ref y) = **e;
+      let x = self.compile_expr(x, IntoValue);
+      let y = self.compile_expr(y, IntoValue);
+      let (op, flip_arg, flip_out) = compile_cmp(op);
+      let (x, y) = if flip_arg { (y, x) } else { (x, y) };
+      let z = self.out.emit(Inst::Cmp(op, x, y));
+      let p = self.out.emit_cond(z);
+      if flip_out {
+        self.stack.cond0.push(p.1);
+        self.stack.cond1.push(p.0);
+      } else {
+        self.stack.cond0.push(p.0);
+        self.stack.cond1.push(p.1);
+      }
+      (1, 1)
     }
     | &Expr::Not(ref x) => {
       swap(&mut self.stack.cond0, &mut self.stack.cond1);
@@ -794,7 +811,7 @@ impl Ctx {
       self.compile_block(ys, IntoBack(a));
       self.scope.leave();
       let n = self.loops.leave(&mut self.stack.point);
-      self.yield_ctrl(1 + n, into)
+      self.yield_ctrl(x.0 + n, into)
     }
     }
   }

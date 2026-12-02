@@ -14,6 +14,7 @@ fn test_loop() {
     fun bar() { loop { continue } }
     fun baz() { loop { return 1 } }
     fun qux() { let x, y = loop { break 1, 2 } return x + y }
+    fun www() { while (true) { continue } }
   ",
   );
 
@@ -40,6 +41,11 @@ fn test_loop() {
       %15 = OP2 %13 + %14
       %16 PUT 0 %15
       %17 RET
+      === fun www ===
+      %18 LABEL 0 0
+      %19 JUMP ==> %20
+      %20 LABEL 0 0
+      %21 JUMP ==> %20
   "#]].assert_eq(out.drain(..).as_ref());
 }
 

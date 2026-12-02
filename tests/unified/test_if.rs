@@ -207,7 +207,31 @@ fn test_if_simplify() {
     &mut out,
     "
     fun foo(x, y) {
-      if (! x && ! y) {
+      if (! (! x && ! y)) {
+        1
+      } else {
+        2
+      }
+    }
+
+    fun bar(x) {
+      if (true && x) {
+        1
+      } else {
+        2
+      }
+    }
+
+    fun baz(x) {
+      if (false || x) {
+        1
+      } else {
+        2
+      }
+    }
+
+    fun qux(x) {
+      if (false && x) {
         1
       } else {
         2
@@ -221,9 +245,9 @@ fn test_if_simplify() {
       %0 LABEL 2 0
       %1 = POP 0
       %2 = POP 1
-      %3 COND %1 ==> %4 %6
+      %3 COND %1 ==> %4 %10
       %4 LABEL 0 0
-      %5 COND %2 ==> %10 %6
+      %5 COND %2 ==> %6 %10
       %6 LABEL 0 1
       %7 = 2
       %8 PUT 0 %7
@@ -232,5 +256,35 @@ fn test_if_simplify() {
       %11 = 1
       %12 PUT 0 %11
       %13 RET
+      === fun bar ===
+      %14 LABEL 1 0
+      %15 = POP 0
+      %16 COND %15 ==> %17 %21
+      %17 LABEL 0 1
+      %18 = 2
+      %19 PUT 0 %18
+      %20 RET
+      %21 LABEL 0 1
+      %22 = 1
+      %23 PUT 0 %22
+      %24 RET
+      === fun baz ===
+      %25 LABEL 1 0
+      %26 = POP 0
+      %27 COND %26 ==> %28 %32
+      %28 LABEL 0 1
+      %29 = 2
+      %30 PUT 0 %29
+      %31 RET
+      %32 LABEL 0 1
+      %33 = 1
+      %34 PUT 0 %33
+      %35 RET
+      === fun qux ===
+      %36 LABEL 1 0
+      %37 = POP 0
+      %38 = 2
+      %39 PUT 0 %38
+      %40 RET
   "#]].assert_eq(out.drain(..).as_ref());
 }
