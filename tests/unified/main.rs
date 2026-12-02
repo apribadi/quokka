@@ -10,5 +10,5 @@ mod test_lexer;
 mod test_loop;
 mod test_math;
 mod test_projection;
-mod test_tail;
+mod test_short_circuit;
 mod util;
