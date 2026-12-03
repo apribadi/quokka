@@ -153,6 +153,12 @@ impl Out {
     self.code.emit(inst)
   }
 
+  fn emit_label(&mut self, arity: usize) -> Label {
+    let i = self.emit(Inst::Label(arity, 0));
+    self.block_label = i;
+    Label { inst: i, arity }
+  }
+
   fn emit_call(&mut self, value: usize) -> Point {
     Point {
       inst: self.emit(Inst::Call(value, DUMMY)),
@@ -177,15 +183,9 @@ impl Out {
         kind: PointKind::Cond { which: true }, }, )
   }
 
-  fn emit_label(&mut self, arity: usize) -> Label {
-    let i = self.emit(Inst::Label(arity, 0));
-    self.block_label = i;
-    Label { inst: i, arity }
-  }
-
-  fn emit_succ(&mut self, n: usize, p: Point) -> Label {
-    let a = self.emit_label(n);
-    self.patch(p, a);
+  fn emit_succ(&mut self, arity: usize, point: Point) -> Label {
+    let a = self.emit_label(arity);
+    self.patch(point, a);
     a
   }
 
@@ -196,18 +196,15 @@ impl Out {
   }
 
   fn emit_puts(&mut self, xs: impl IntoIterator<Item = Value>) {
-    let Inst::Label(_, n) = self.code[self.block_label] else {
-      unreachable!()
-    };
-    let mut i = n;
+    let Inst::Label(_, 0) = self.code[self.block_label] else { unreachable!() };
+    let mut i = 0;
     for x in xs {
       let _ = self.emit(Inst::Put(i, x));
       i += 1;
     }
-    let Inst::Label(_, ref mut n) = self.code[self.block_label] else {
-      unreachable!()
-    };
+    let Inst::Label(_, ref mut n) = self.code[self.block_label] else { unreachable!() };
     *n = i;
+    self.block_label = DUMMY;
   }
 
   fn patch(&mut self, p: Point, a: Label) {
@@ -228,6 +225,10 @@ impl Out {
       self.code[p.inst] = Inst::Fail;
     }
     }
+  }
+
+  fn patch_fail(&mut self, p: Point) {
+    self.code[p.inst] = Inst::Fail;
   }
 
   fn patch_tail(&mut self, p: Point) {
@@ -253,10 +254,6 @@ impl Out {
       self.code[p.inst] = Inst::Fail;
     }
     }
-  }
-
-  fn patch_fail(&mut self, p: Point) {
-    self.code[p.inst] = Inst::Fail;
   }
 }
 
@@ -292,10 +289,7 @@ impl IntoWhat for IntoValue {
   }
 
   fn yield_point(ctx: &mut Ctx, point_count: usize, _: Self) -> Self::What {
-    let a = ctx.out.emit_label(1);
-    for p in ctx.stack.point.pop_list(point_count) {
-      ctx.out.patch(p, a)
-    }
+    let _ = ctx.out.emit_join(1, ctx.stack.point.pop_list(point_count));
     ctx.out.emit(Inst::Pop(0))
   }
 }
@@ -496,7 +490,7 @@ impl Ctx {
         entry: Vec::new(),
       },
       out: Out {
-        block_label: 0,
+        block_label: DUMMY,
         funs: Vec::new(),
         code: Vec::new(),
       },
