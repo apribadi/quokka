@@ -610,30 +610,26 @@ impl Ctx {
       self.yield_value(z, into)
     }
     | &Expr::ShortCircuitAnd(ref e) => {
-      // TODO: use compile_expr_cond ??
       let (ref x, ref y) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0);
+      let x = self.compile_expr_cond(x);
+      let _ = self.out.emit_join(0, self.stack.cond0.pop_list(x.0));
       let z = self.out.emit(Inst::ConstBool(false));
       self.out.emit_puts([z]);
       self.stack.point.push(self.out.emit_jump(1));
-      let _ = self.out.emit_succ(p.1, 0);
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1));
       let n = self.compile_expr(y, IntoCtrl);
       self.yield_ctrl(1 + n, into)
     }
     | &Expr::ShortCircuitOr(ref e) => {
-      // TODO: use compile_expr_cond ??
       let (ref x, ref y) = **e;
-      let x = self.compile_expr(x, IntoValue);
-      let p = self.out.emit_cond(x);
-      let _ = self.out.emit_succ(p.0, 0);
-      let n = self.compile_expr(y, IntoCtrl);
-      let _ = self.out.emit_succ(p.1, 0);
+      let x = self.compile_expr_cond(x);
+      let _ = self.out.emit_join(0, self.stack.cond1.pop_list(x.1));
       let z = self.out.emit(Inst::ConstBool(true));
       self.out.emit_puts([z]);
       self.stack.point.push(self.out.emit_jump(1));
-      self.yield_ctrl(n + 1, into)
+      let _ = self.out.emit_join(0, self.stack.cond0.pop_list(x.0));
+      let n = self.compile_expr(y, IntoCtrl);
+      self.yield_ctrl(1 + n, into)
     }
     | &Expr::Variable(s) => {
       let x =
