@@ -26,7 +26,7 @@ fn test_short_circuit_and() {
       %5 LABEL 0 0
       %6 COND %2 ==> %7 %11
       %7 LABEL 0 1
-      %8 = false
+      %8 = CONST-BOOL false
       %9 PUT 0 %8
       %10 RET
       %11 LABEL 0 1
@@ -58,7 +58,7 @@ fn test_short_circuit_or() {
       %5 LABEL 0 0
       %6 COND %2 ==> %11 %7
       %7 LABEL 0 1
-      %8 = true
+      %8 = CONST-BOOL true
       %9 PUT 0 %8
       %10 RET
       %11 LABEL 0 1
@@ -89,7 +89,7 @@ fn test_tail() {
       %5 = POP 0
       %6 COND %5 ==> %7 %11
       %7 LABEL 0 1
-      %8 = false
+      %8 = CONST-BOOL false
       %9 PUT 0 %8
       %10 RET
       %11 LABEL 0 0

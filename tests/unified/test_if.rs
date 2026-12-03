@@ -38,24 +38,24 @@ fn test_if() {
       %7 LABEL 0 0
       %8 COND %3 ==> %9 %13
       %9 LABEL 0 1
-      %10 = 4
+      %10 = CONST-I64 4
       %11 PUT 0 %10
       %12 JUMP ==> %25
       %13 LABEL 0 1
-      %14 = 3
+      %14 = CONST-I64 3
       %15 PUT 0 %14
       %16 JUMP ==> %25
       %17 LABEL 0 1
-      %18 = 2
+      %18 = CONST-I64 2
       %19 PUT 0 %18
       %20 JUMP ==> %25
       %21 LABEL 0 1
-      %22 = 1
+      %22 = CONST-I64 1
       %23 PUT 0 %22
       %24 JUMP ==> %25
       %25 LABEL 1 1
       %26 = POP 0
-      %27 = 5
+      %27 = CONST-I64 5
       %28 = OP2 %26 + %27
       %29 PUT 0 %28
       %30 RET
@@ -91,11 +91,11 @@ fn test_if_short_circuit_and() {
       %7 LABEL 0 0
       %8 COND %3 ==> %9 %13
       %9 LABEL 0 1
-      %10 = 2
+      %10 = CONST-I64 2
       %11 PUT 0 %10
       %12 RET
       %13 LABEL 0 1
-      %14 = 1
+      %14 = CONST-I64 1
       %15 PUT 0 %14
       %16 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -130,11 +130,11 @@ fn test_if_short_circuit_or() {
       %7 LABEL 0 0
       %8 COND %3 ==> %9 %13
       %9 LABEL 0 1
-      %10 = 2
+      %10 = CONST-I64 2
       %11 PUT 0 %10
       %12 RET
       %13 LABEL 0 1
-      %14 = 1
+      %14 = CONST-I64 1
       %15 PUT 0 %14
       %16 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -160,7 +160,7 @@ fn test_if_const() {
   expect![[r#"
       === fun foo ===
       %0 LABEL 0 0
-      %1 = 1
+      %1 = CONST-I64 1
       %2 PUT 0 %1
       %3 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -189,11 +189,11 @@ fn test_if_not() {
       %1 = POP 0
       %2 COND %1 ==> %7 %3
       %3 LABEL 0 1
-      %4 = 2
+      %4 = CONST-I64 2
       %5 PUT 0 %4
       %6 RET
       %7 LABEL 0 1
-      %8 = 1
+      %8 = CONST-I64 1
       %9 PUT 0 %8
       %10 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -249,11 +249,11 @@ fn test_if_simplify() {
       %4 LABEL 0 0
       %5 COND %2 ==> %6 %10
       %6 LABEL 0 1
-      %7 = 2
+      %7 = CONST-I64 2
       %8 PUT 0 %7
       %9 RET
       %10 LABEL 0 1
-      %11 = 1
+      %11 = CONST-I64 1
       %12 PUT 0 %11
       %13 RET
       === fun bar ===
@@ -261,11 +261,11 @@ fn test_if_simplify() {
       %15 = POP 0
       %16 COND %15 ==> %17 %21
       %17 LABEL 0 1
-      %18 = 2
+      %18 = CONST-I64 2
       %19 PUT 0 %18
       %20 RET
       %21 LABEL 0 1
-      %22 = 1
+      %22 = CONST-I64 1
       %23 PUT 0 %22
       %24 RET
       === fun baz ===
@@ -273,17 +273,17 @@ fn test_if_simplify() {
       %26 = POP 0
       %27 COND %26 ==> %28 %32
       %28 LABEL 0 1
-      %29 = 2
+      %29 = CONST-I64 2
       %30 PUT 0 %29
       %31 RET
       %32 LABEL 0 1
-      %33 = 1
+      %33 = CONST-I64 1
       %34 PUT 0 %33
       %35 RET
       === fun qux ===
       %36 LABEL 1 0
       %37 = POP 0
-      %38 = 2
+      %38 = CONST-I64 2
       %39 PUT 0 %38
       %40 RET
   "#]].assert_eq(out.drain(..).as_ref());

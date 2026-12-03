@@ -2,8 +2,6 @@
 //!
 //! abstract syntax tree -> linearized bytecode + item references
 
-// #![allow(warnings)]
-
 use crate::ast;
 use crate::ast::Expr;
 use crate::ast::Stmt;
@@ -89,7 +87,7 @@ struct StackCtx {
 }
 
 struct LoopsCtx {
-  info: Vec<LoopInfo>,
+  stack: Vec<LoopInfo>,
   break_stack: Vec<Point>,
 }
 
@@ -108,11 +106,11 @@ struct Out {
 
 impl LoopsCtx {
   fn enter(&mut self, head: Label) {
-    self.info.push(LoopInfo { head, break_count: 0 });
+    self.stack.push(LoopInfo { head, break_count: 0 });
   }
 
   fn leave(&mut self, point_stack: &mut Vec<Point>) -> usize {
-    let n = self.info.pop().unwrap().break_count;
+    let n = self.stack.pop().unwrap().break_count;
     for p in self.break_stack.pop_list(n) {
       point_stack.push(p);
     }
@@ -367,9 +365,9 @@ impl IntoWhat for IntoNil {
   }
 }
 
-struct IntoCtrl;
+struct IntoPoint;
 
-impl IntoWhat for IntoCtrl {
+impl IntoWhat for IntoPoint {
   type What = usize;
 
   fn yield_value(ctx: &mut Ctx, value: Value, _: Self) -> Self::What {
@@ -483,7 +481,7 @@ impl Ctx {
         cond1: Vec::new(),
       },
       loops: LoopsCtx {
-        info: Vec::new(),
+        stack: Vec::new(),
         break_stack: Vec::new(),
       },
       scope: ScopeCtx {
@@ -534,16 +532,16 @@ impl Ctx {
       let x = self.compile_expr_cond(x);
       self.stack.point.extend(self.stack.cond0.pop_list(x.0)); // false
       let _ = self.out.emit_join(0, &mut self.stack.cond1, x.1); // true
-      let n = self.compile_block(ys, IntoCtrl);
+      let n = self.compile_block(ys, IntoPoint);
       self.yield_point(x.0 + n, into)
     }
     | &Expr::IfElse(ref e) => {
       let (ref x, ref ys, ref zs) = **e;
       let x = self.compile_expr_cond(x);
       let _ = self.out.emit_join(0, &mut self.stack.cond0, x.0); // false
-      let m = self.compile_block(zs, IntoCtrl);
+      let m = self.compile_block(zs, IntoPoint);
       let _ = self.out.emit_join(0, &mut self.stack.cond1, x.1); // true
-      let n = self.compile_block(ys, IntoCtrl);
+      let n = self.compile_block(ys, IntoPoint);
       self.yield_point(m + n, into)
     }
     | &Expr::GetField(ref e) => {
@@ -613,7 +611,7 @@ impl Ctx {
       self.out.emit_put1(z);
       self.stack.point.push(self.out.emit_jump(1));
       let _ = self.out.emit_join(0, &mut self.stack.cond1, x.1);
-      let n = self.compile_expr(y, IntoCtrl);
+      let n = self.compile_expr(y, IntoPoint);
       self.yield_point(1 + n, into)
     }
     | &Expr::ShortCircuitOr(ref e) => {
@@ -624,7 +622,7 @@ impl Ctx {
       self.out.emit_put1(z);
       self.stack.point.push(self.out.emit_jump(1));
       let _ = self.out.emit_join(0, &mut self.stack.cond0, x.0);
-      let n = self.compile_expr(y, IntoCtrl);
+      let n = self.compile_expr(y, IntoPoint);
       self.yield_point(1 + n, into)
     }
     | &Expr::Variable(s) => {
@@ -702,8 +700,8 @@ impl Ctx {
       self.compile_expr_list(xs, into)
     }
     | &Stmt::Break(ref xs) => {
-      let n = self.compile_expr_list(xs, IntoCtrl);
-      match self.loops.info.last_mut() {
+      let n = self.compile_expr_list(xs, IntoPoint);
+      match self.loops.stack.last_mut() {
       | None => {
         // error, break is not inside loop
         for p in self.stack.point.pop_list(n) {
@@ -720,7 +718,7 @@ impl Ctx {
       self.yield_point(0, into)
     }
     | &Stmt::Continue => {
-      match self.loops.info.last() {
+      match self.loops.stack.last() {
       | None => {
         // error, continue is not inside loop
         let _ = self.out.emit(Inst::Fail);

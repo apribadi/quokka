@@ -21,7 +21,7 @@ fn test_loop() {
   expect![[r#"
       === fun foo ===
       %0 LABEL 0 0
-      %1 = 1
+      %1 = CONST-I64 1
       %2 PUT 0 %1
       %3 RET
       === fun bar ===
@@ -31,13 +31,13 @@ fn test_loop() {
       %7 JUMP ==> %6
       === fun baz ===
       %8 LABEL 0 0
-      %9 = 1
+      %9 = CONST-I64 1
       %10 PUT 0 %9
       %11 RET
       === fun qux ===
       %12 LABEL 0 0
-      %13 = 1
-      %14 = 2
+      %13 = CONST-I64 1
+      %14 = CONST-I64 2
       %15 = OP2 %13 + %14
       %16 PUT 0 %15
       %17 RET

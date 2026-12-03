@@ -125,8 +125,8 @@ impl std::fmt::Display for Inst {
     | Self::Pop(i) => write!(f, "= POP {}", i),
     | Self::Put(i, x) => write!(f, "PUT {} %{}", i, x),
     | Self::Const(s) => write!(f, "= CONST {}", s),
-    | Self::ConstBool(p) => write!(f, "= {}", p),
-    | Self::ConstI64(n) => write!(f, "= {}", n),
+    | Self::ConstBool(p) => write!(f, "= CONST-BOOL {}", p),
+    | Self::ConstI64(n) => write!(f, "= CONST-I64 {}", n),
     | Self::DefLocal(x) => write!(f, "= DEF-LOCAL %{}", x),
     | Self::GetLocal(v) => write!(f, "= [ %{} ]", v),
     | Self::SetLocal(v, x) => write!(f, "[ %{} ] <- %{}", v, x),
@@ -197,9 +197,10 @@ struct IterBlockInsts<'a> {
 }
 
 pub fn iter_block_insts<'a>(
-  code: &'a [Inst],
-  index: usize,
-) -> impl Iterator<Item = (usize, &'a Inst)> {
+    code: &'a [Inst],
+    index: usize,
+  ) -> impl Iterator<Item = (usize, &'a Inst)>
+{
   IterBlockInsts {
     code,
     start: index,

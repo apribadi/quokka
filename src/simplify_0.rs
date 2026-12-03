@@ -1,7 +1,5 @@
 //! dead code elimination
 //! edge contraction
-//!
-//! TODO: sparse conditional constant propagation - just for bools
 
 use crate::prelude::*;
 use crate::ssa_0::FunDef;

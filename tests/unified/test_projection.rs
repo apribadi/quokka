@@ -20,9 +20,9 @@ fn test_projection() {
       === fun foo ===
       %0 LABEL 1 2
       %1 = POP 0
-      %2 = 2
-      %3 = 3
-      %4 = 1
+      %2 = CONST-I64 2
+      %3 = CONST-I64 3
+      %4 = CONST-I64 1
       %5 = %1 [ .a ]
       %6 = %5 [ .b ]
       %7 = %6 [ %4 ]

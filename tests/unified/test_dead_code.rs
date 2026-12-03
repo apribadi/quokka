@@ -28,11 +28,11 @@ fn test_dead_code() {
       %1 = POP 0
       %2 COND %1 ==> %3 %7
       %3 LABEL 0 1
-      %4 = 2
+      %4 = CONST-I64 2
       %5 PUT 0 %4
       %6 RET
       %7 LABEL 0 1
-      %8 = 1
+      %8 = CONST-I64 1
       %9 PUT 0 %8
       %10 RET
       === fun id ===

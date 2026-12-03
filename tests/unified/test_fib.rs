@@ -29,15 +29,15 @@ fn test_fib_loop() {
       === fun fib ===
       %0 LABEL 1 0
       %1 = POP 0
-      %2 = 1
+      %2 = CONST-I64 1
       %3 = DEF-LOCAL %2
-      %4 = 0
+      %4 = CONST-I64 0
       %5 = DEF-LOCAL %4
       %6 = DEF-LOCAL %1
       %7 JUMP ==> %8
       %8 LABEL 0 0
       %9 = [ %6 ]
-      %10 = 0
+      %10 = CONST-I64 0
       %11 = CMP %9 == %10
       %12 COND %11 ==> %17 %13
       %13 LABEL 0 1
@@ -52,7 +52,7 @@ fn test_fib_loop() {
       %22 [ %3 ] <- %21
       %23 [ %5 ] <- %20
       %24 = [ %6 ]
-      %25 = 1
+      %25 = CONST-I64 1
       %26 = OP2 %24 - %25
       %27 [ %6 ] <- %26
       %28 JUMP ==> %8
@@ -85,15 +85,15 @@ fn test_fib_while() {
       === fun fib ===
       %0 LABEL 1 0
       %1 = POP 0
-      %2 = 1
+      %2 = CONST-I64 1
       %3 = DEF-LOCAL %2
-      %4 = 0
+      %4 = CONST-I64 0
       %5 = DEF-LOCAL %4
       %6 = DEF-LOCAL %1
       %7 JUMP ==> %8
       %8 LABEL 0 0
       %9 = [ %6 ]
-      %10 = 0
+      %10 = CONST-I64 0
       %11 = CMP %9 == %10
       %12 COND %11 ==> %13 %25
       %13 LABEL 0 0
@@ -104,7 +104,7 @@ fn test_fib_while() {
       %18 [ %3 ] <- %17
       %19 [ %5 ] <- %16
       %20 = [ %6 ]
-      %21 = 1
+      %21 = CONST-I64 1
       %22 = OP2 %20 - %21
       %23 [ %6 ] <- %22
       %24 JUMP ==> %8
@@ -142,12 +142,12 @@ fn test_fib_tailcall() {
       %1 = POP 0
       %2 = POP 1
       %3 = POP 2
-      %4 = 0
+      %4 = CONST-I64 0
       %5 = CMP %3 == %4
       %6 COND %5 ==> %7 %16
       %7 LABEL 0 3
       %8 = OP2 %1 + %2
-      %9 = 1
+      %9 = CONST-I64 1
       %10 = OP2 %3 - %9
       %11 = CONST aux
       %12 PUT 0 %2
@@ -160,8 +160,8 @@ fn test_fib_tailcall() {
       === fun fib ===
       %19 LABEL 1 3
       %20 = POP 0
-      %21 = 1
-      %22 = 0
+      %21 = CONST-I64 1
+      %22 = CONST-I64 0
       %23 = CONST aux
       %24 PUT 0 %21
       %25 PUT 1 %22
@@ -196,22 +196,22 @@ fn test_fib_call() {
       === fun fib ===
       %0 LABEL 1 0
       %1 = POP 0
-      %2 = 0
+      %2 = CONST-I64 0
       %3 = CMP %1 == %2
       %4 COND %3 ==> %5 %31
       %5 LABEL 0 0
-      %6 = 1
+      %6 = CONST-I64 1
       %7 = CMP %1 == %6
       %8 COND %7 ==> %9 %27
       %9 LABEL 0 1
-      %10 = 1
+      %10 = CONST-I64 1
       %11 = OP2 %1 - %10
       %12 = CONST fib
       %13 PUT 0 %11
       %14 CALL %12 ==> %15
       %15 LABEL 1 1
       %16 = POP 0
-      %17 = 2
+      %17 = CONST-I64 2
       %18 = OP2 %1 - %17
       %19 = CONST fib
       %20 PUT 0 %18
@@ -222,11 +222,11 @@ fn test_fib_call() {
       %25 PUT 0 %24
       %26 RET
       %27 LABEL 0 1
-      %28 = 1
+      %28 = CONST-I64 1
       %29 PUT 0 %28
       %30 RET
       %31 LABEL 0 1
-      %32 = 0
+      %32 = CONST-I64 0
       %33 PUT 0 %32
       %34 RET
   "#]].assert_eq(out.drain(..).as_ref());
