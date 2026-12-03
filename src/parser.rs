@@ -439,31 +439,27 @@ impl<'a, 'b> Parser<'a, 'b> {
 
   fn parse_block(&mut self) -> usize {
     self.parse_token(Token::LBrace);
-    self.parse_stmt_list(Token::RBrace)
+    let n_stmts = self.parse_stmt_list(Token::RBrace);
+    self.parse_token(Token::RBrace);
+    n_stmts
   }
 
   fn parse_stmt_list(&mut self, stop: Token) -> usize {
     let mut n_stmts = 0;
 
-    loop {
+    while self.token() != stop {
       match self.token() {
-      | token if token == stop => {
-        self.next();
-        break;
-      }
       | Token::Break => {
         self.next();
         let n_args = self.parse_expr_list(stop);
         self.on_break(n_args);
         n_stmts += 1;
-        self.parse_token(stop);
         break;
       }
       | Token::Continue => {
         self.next();
         self.on_continue();
         n_stmts += 1;
-        self.parse_token(stop);
         break;
       }
       | Token::Let => {
@@ -501,7 +497,6 @@ impl<'a, 'b> Parser<'a, 'b> {
         let n_args = self.parse_expr_list(stop);
         self.on_return(n_args);
         n_stmts += 1;
-        self.parse_token(stop);
         break;
       }
       | Token::While => {
@@ -531,14 +526,10 @@ impl<'a, 'b> Parser<'a, 'b> {
 
         if self.token_index() == stmt_start {
           // NB: If we couldn't parse anything at all, then we immediately
-          // close the block so that we don't get stuck in an infinite loop.
+          // halt so that we don't get stuck in an infinite loop.
           //
-          // Note that we already know that there ISN'T a `stop` token here,
-          // so the expect will fail.
-          //
-          // Also, note that in this case we still emit a `fail` expr/stmt.
+          // Note that in this case we have already emitted a `fail` expr/stmt.
 
-          self.parse_token(stop);
           break;
         }
       }
