@@ -1,9 +1,10 @@
+use crate::prelude::*;
 use quokka::lexer::scan;
-use std::fmt::Write;
 
 #[test]
 fn test_scan() {
   let mut o = String::new();
+
   for (t, a, s) in scan(
     br#"
       app1(f)
@@ -25,6 +26,7 @@ fn test_scan() {
   ) {
     write!(&mut o, "{:?} {:?} {:?}\n", str::from_utf8(s).unwrap(), t, a);
   }
+
   expect_test::expect![[r#"
       "app1" Symbol false
       "(" LParen true
@@ -63,6 +65,7 @@ fn test_scan() {
       "." Dot true
       "len" Symbol true
   "#]].assert_eq(o.drain(..).as_str());
+
   for (t, a, s) in scan(
     b"
 fun fib(n) {
@@ -74,6 +77,7 @@ fun fib(n) {
   ) {
     write!(&mut o, "{:?} {:?} {:?}\n", str::from_utf8(s).unwrap(), t, a);
   }
+
   expect_test::expect![[r#"
       "fun" Fun false
       "fib" Symbol false

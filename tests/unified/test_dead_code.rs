@@ -8,14 +8,11 @@ fn test_dead_code() {
     &mut out,
     "
     fun foo(p) {
-      if (p) {
-        return 1
-      } else {
-        return 2
-      }
+      if (p) { return 1 } else { return 2 }
       3
     }
-    fun id(x) { x }
+
+    fun one() { 1 }
   ",
   );
 
@@ -32,9 +29,9 @@ fn test_dead_code() {
       %8 = CONST-I64 1
       %9 PUT 0 %8
       %10 RET
-      === fun id ===
-      %11 LABEL 1 1
-      %12 = POP 0
+      === fun one ===
+      %11 LABEL 0 1
+      %12 = CONST-I64 1
       %13 PUT 0 %12
       %14 RET
   "#]].assert_eq(out.drain(..).as_ref());

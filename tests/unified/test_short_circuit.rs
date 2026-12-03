@@ -65,7 +65,7 @@ fn test_short_circuit_or() {
 }
 
 #[test]
-fn test_tail() {
+fn test_short_circuit_tail() {
   let mut out = String::new();
 
   test(

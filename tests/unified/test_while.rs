@@ -7,7 +7,7 @@ fn test_while() {
   test(
     &mut out,
     "
-    fun foo() { while(true) { continue } }
+    fun foo() { while (true) { continue } }
     ",
   );
 

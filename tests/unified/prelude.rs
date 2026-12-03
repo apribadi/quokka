@@ -1,3 +1,4 @@
+pub(crate) use std::fmt::Write as _;
 pub(crate) use expect_test::expect;
 
 pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
