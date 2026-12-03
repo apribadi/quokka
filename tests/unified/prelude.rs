@@ -1,3 +1,5 @@
+pub(crate) use expect_test::expect;
+
 pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   let module = quokka::parser::parse(source.as_bytes());
   let module = quokka::compile_0::compile(&module);
@@ -18,6 +20,7 @@ fn dump(out: &mut impl std::fmt::Write, module: &quokka::ssa_0::Module) {
     }
   }
 }
+
 /*
 match inst {
   | quokka::ssa_0::Inst::Fail

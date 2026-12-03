@@ -1,7 +1,4 @@
-#![allow(unused_must_use)]
-
-use crate::util::test;
-use expect_test::expect;
+use crate::prelude::*;
 
 #[test]
 fn test_projection() {

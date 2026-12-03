@@ -1,10 +1,8 @@
 use quokka::lexer::scan;
+use std::fmt::Write;
 
 #[test]
 fn test_scan() {
-  #![allow(unused_must_use)]
-
-  use std::fmt::Write;
   let mut o = String::new();
   for (t, a, s) in scan(
     br#"
