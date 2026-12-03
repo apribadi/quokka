@@ -1,6 +1,6 @@
-use crate::prelude::*;
 use std::cell::Cell;
 use std::hint::unreachable_unchecked;
+use std::mem::replace;
 use std::ops::Index;
 use std::ops::IndexMut;
 
@@ -57,7 +57,7 @@ impl<T> UnionFind<T> {
       return i;
     }
 
-    return index;
+    index
   }
 
   /// Returns a mutable reference to the value for `index`'s equivalence class.
@@ -79,14 +79,14 @@ impl<T> UnionFind<T> {
     // are tighter complexity bounds.
 
     if i == j {
-      return (unsafe { self.get_root_unchecked_mut(i) }, None);
+      unsafe { (self.get_root_unchecked_mut(i), None) }
     } else if i < j {
       let a = replace(unsafe { self.0.get_unchecked_mut(j) }, Node::Link(Cell::new(i)));
-      return unsafe { (self.get_root_unchecked_mut(i), Some(a.root_unchecked())) };
+      unsafe { (self.get_root_unchecked_mut(i), Some(a.root_unchecked())) }
     } else {
       let a = replace(unsafe { self.0.get_unchecked_mut(i) }, Node::Link(Cell::new(j)));
       let a = replace(unsafe { self.0.get_unchecked_mut(j) }, a);
-      return unsafe { (self.get_root_unchecked_mut(j), Some(a.root_unchecked())) };
+      unsafe { (self.get_root_unchecked_mut(j), Some(a.root_unchecked())) }
     }
   }
 
@@ -98,7 +98,7 @@ impl<T> UnionFind<T> {
     let i = unsafe { self.find_unchecked(index) };
     let j = unsafe { self.find_unchecked(other) };
 
-    return i == j;
+    i == j
   }
 
   unsafe fn get_root_unchecked(&self, index: usize) -> &T {

@@ -194,6 +194,10 @@ impl Out {
     a
   }
 
+  fn emit_pop1(&mut self) -> Value {
+    self.emit(Inst::Pop(0))
+  }
+
   fn emit_pops(&mut self, arity: usize, stack: &mut Vec<Value>) {
     for i in 0 .. arity {
       stack.push(self.emit(Inst::Pop(i)));
@@ -297,13 +301,13 @@ impl IntoWhat for IntoValue {
       let _ = ctx.stack.value.pop_list(arity);
       let _ = ctx.out.emit(Inst::Fail);
       let _ = ctx.out.emit_label(1);
-      ctx.out.emit(Inst::Pop(0))
+      ctx.out.emit_pop1()
     }
   }
 
   fn yield_point(ctx: &mut Ctx, count: usize, _: Self) -> Self::What {
     let _ = ctx.out.emit_join(1, &mut ctx.stack.point, count);
-    ctx.out.emit(Inst::Pop(0))
+    ctx.out.emit_pop1()
   }
 }
 
