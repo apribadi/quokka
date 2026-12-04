@@ -29,23 +29,25 @@ pub enum Stmt {
 
 #[derive(Debug)]
 pub enum Expr {
-  LiteralBool(bool),                             // true OR false
-  LiteralI64(i64),                               // 3
-  GetField(Box<(Expr, Symbol)>),                 // a.foo
-  GetIndex(Box<(Expr, Expr)>),                   // a[b]
-  If(Box<(Expr, Box<[Stmt]>)>),                  // if (a) { ... }
-  IfElse(Box<(Expr, Box<[Stmt]>, Box<[Stmt]>)>), // if (a) { ... } else { ... }
-  Cmp(Box<(Cmp, Expr, Expr)>),                   // a != b
-  Not(Box<Expr>),                                // ! a
-  Op1(Box<(Op1, Expr)>),                         // - a
-  Op2(Box<(Op2, Expr, Expr)>),                   // a + b
-  ShortCircuitAnd(Box<(Expr, Expr)>),            // a && b
-  ShortCircuitOr(Box<(Expr, Expr)>),             // a || b
-  Variable(Symbol),                              // x
-  Call(Box<(Expr, Box<[Expr]>)>),                // a(b, c)
-  Loop(Box<[Stmt]>),                             // loop { ... }
+  LiteralBool(bool),                   // true OR false
+  LiteralI64(i64),                     // 3
+  GetField(Box<(Expr, Symbol)>),       // a.foo
+  GetIndex(Box<(Expr, Expr)>),         // a[b]
+  If(Box<(Cond, Box<[Cond]>, Option<Box<[Stmt]>>)>),
+  Cmp(Box<(Cmp, Expr, Expr)>),         // a != b
+  Not(Box<Expr>),                      // ! a
+  Op1(Box<(Op1, Expr)>),               // - a
+  Op2(Box<(Op2, Expr, Expr)>),         // a + b
+  ShortCircuitAnd(Box<(Expr, Expr)>),  // a && b
+  ShortCircuitOr(Box<(Expr, Expr)>),   // a || b
+  Variable(Symbol),                    // x
+  Call(Box<(Expr, Box<[Expr]>)>),      // a(b, c)
+  Loop(Box<[Stmt]>),                   // loop { ... }
   Fail,
 }
+
+#[derive(Debug)]
+pub struct Cond(pub Expr, pub Box<[Stmt]>);
 
 // TODO: add optional type ascription
 

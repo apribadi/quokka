@@ -1,5 +1,6 @@
 use crate::ast::Bind;
 use crate::ast::Cmp;
+use crate::ast::Cond;
 use crate::ast::Expr;
 use crate::ast::Fun;
 use crate::ast::Item;
@@ -31,6 +32,7 @@ struct Parser<'a, 'b> {
   binds: Vec<Bind>,
   exprs: Vec<Expr>,
   stmts: Vec<Stmt>,
+  conds: Vec<Cond>,
   symbol_table: SymbolTable,
   error: Option<ParseError>,
 }
@@ -77,6 +79,7 @@ impl<'a, 'b> Parser<'a, 'b> {
       binds: Vec::new(),
       exprs: Vec::new(),
       stmts: Vec::new(),
+      conds: Vec::new(),
       symbol_table: SymbolTable::new(),
       error: None,
     }
@@ -282,19 +285,22 @@ impl<'a, 'b> Parser<'a, 'b> {
       self.on_not();
     }
     | Token::If => {
-      // TODO: elif chains
       self.next();
-      self.parse_token(Token::LParen);
-      self.parse_expr();
-      self.parse_token(Token::RParen);
-      let n = self.parse_block();
-      if self.token() == Token::Else {
+      self.parse_if_cond();
+      let mut n_conds = 0;
+      while self.token() == Token::Elif {
         self.next();
-        let m = self.parse_block();
-        self.on_if_else(n, m);
-      } else {
-        self.on_if(n);
+        self.parse_if_cond();
+        n_conds += 1;
       }
+      let n_stmts =
+        if self.token() == Token::Else {
+          self.next();
+          Some(self.parse_block())
+        } else {
+          None
+        };
+      self.on_if(n_conds, n_stmts);
     }
     | Token::Loop => {
       self.next();
@@ -539,6 +545,14 @@ impl<'a, 'b> Parser<'a, 'b> {
     n_stmts
   }
 
+  fn parse_if_cond(&mut self) {
+    self.parse_token(Token::LParen);
+    self.parse_expr();
+    self.parse_token(Token::RParen);
+    let n_stmts = self.parse_block();
+    self.on_if_cond(n_stmts);
+  }
+
   // ------- PARSER OUTPUT TO AST -------
 
   fn push_item(&mut self, x: Item) {
@@ -571,6 +585,18 @@ impl<'a, 'b> Parser<'a, 'b> {
 
   fn pop_stmt_list(&mut self, n: usize) -> Box<[Stmt]> {
     self.stmts.pop_list(n).collect()
+  }
+
+  fn push_cond(&mut self, x: Cond) {
+    self.conds.push(x);
+  }
+
+  fn pop_cond(&mut self) -> Cond {
+    self.conds.pop().unwrap()
+  }
+
+  fn pop_cond_list(&mut self, n: usize) -> Box<[Cond]> {
+    self.conds.pop_list(n).collect()
   }
 
   fn on_fun(&mut self, name: Option<Symbol>, n_args: usize, n_stmts: usize) {
@@ -647,17 +673,17 @@ impl<'a, 'b> Parser<'a, 'b> {
     self.push_expr(Expr::GetIndex(Box::new((x, y))));
   }
 
-  fn on_if(&mut self, n_stmts: usize) {
+  fn on_if_cond(&mut self, n_stmts: usize) {
     let y = self.pop_stmt_list(n_stmts);
     let x = self.pop_expr();
-    self.push_expr(Expr::If(Box::new((x, y))));
+    self.push_cond(Cond(x, y));
   }
 
-  fn on_if_else(&mut self, n_stmts_then: usize, n_stmts_else: usize) {
-    let z = self.pop_stmt_list(n_stmts_else);
-    let y = self.pop_stmt_list(n_stmts_then);
-    let x = self.pop_expr();
-    self.push_expr(Expr::IfElse(Box::new((x, y, z))));
+  fn on_if(&mut self, n_conds: usize, n_stmts: Option<usize>) {
+    let z = n_stmts.map(|n_stmts| self.pop_stmt_list(n_stmts));
+    let y = self.pop_cond_list(n_conds);
+    let x = self.pop_cond();
+    self.push_expr(Expr::If(Box::new((x, y, z))))
   }
 
   fn on_call(&mut self, n_args: usize) {

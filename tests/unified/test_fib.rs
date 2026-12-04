@@ -141,19 +141,19 @@ fn test_fib_tailcall() {
       %3 = POP 2
       %4 = CONST-I64 0
       %5 = CMP %3 == %4
-      %6 COND %5 ==> %7 %16
-      %7 LABEL 0 3
-      %8 = OP2 %1 + %2
-      %9 = CONST-I64 1
-      %10 = OP2 %3 - %9
-      %11 = CONST aux
-      %12 PUT 0 %2
-      %13 PUT 1 %8
-      %14 PUT 2 %10
-      %15 TAIL-CALL %11
-      %16 LABEL 0 1
-      %17 PUT 0 %2
-      %18 RET
+      %6 COND %5 ==> %10 %7
+      %7 LABEL 0 1
+      %8 PUT 0 %2
+      %9 RET
+      %10 LABEL 0 3
+      %11 = OP2 %1 + %2
+      %12 = CONST-I64 1
+      %13 = OP2 %3 - %12
+      %14 = CONST aux
+      %15 PUT 0 %2
+      %16 PUT 1 %11
+      %17 PUT 2 %13
+      %18 TAIL-CALL %14
       === fun fib ===
       %19 LABEL 1 3
       %20 = POP 0
@@ -178,11 +178,11 @@ fn test_fib_call() {
     fun fib(n) {
       if (n == 0) {
         0
-      } else { if (n == 1) {
+      } elif (n == 1) {
         1
       } else {
         fib(n - 1) + fib(n - 2)
-      } }
+      }
     }
   ",
   );
@@ -193,35 +193,35 @@ fn test_fib_call() {
       %1 = POP 0
       %2 = CONST-I64 0
       %3 = CMP %1 == %2
-      %4 COND %3 ==> %5 %31
-      %5 LABEL 0 0
-      %6 = CONST-I64 1
-      %7 = CMP %1 == %6
-      %8 COND %7 ==> %9 %27
-      %9 LABEL 0 1
+      %4 COND %3 ==> %9 %5
+      %5 LABEL 0 1
+      %6 = CONST-I64 0
+      %7 PUT 0 %6
+      %8 RET
+      %9 LABEL 0 0
       %10 = CONST-I64 1
-      %11 = OP2 %1 - %10
-      %12 = CONST fib
-      %13 PUT 0 %11
-      %14 CALL %12 ==> %15
-      %15 LABEL 1 1
-      %16 = POP 0
-      %17 = CONST-I64 2
-      %18 = OP2 %1 - %17
-      %19 = CONST fib
-      %20 PUT 0 %18
-      %21 CALL %19 ==> %22
-      %22 LABEL 1 1
-      %23 = POP 0
-      %24 = OP2 %16 + %23
-      %25 PUT 0 %24
-      %26 RET
-      %27 LABEL 0 1
-      %28 = CONST-I64 1
-      %29 PUT 0 %28
-      %30 RET
-      %31 LABEL 0 1
-      %32 = CONST-I64 0
+      %11 = CMP %1 == %10
+      %12 COND %11 ==> %17 %13
+      %13 LABEL 0 1
+      %14 = CONST-I64 1
+      %15 PUT 0 %14
+      %16 RET
+      %17 LABEL 0 1
+      %18 = CONST-I64 1
+      %19 = OP2 %1 - %18
+      %20 = CONST fib
+      %21 PUT 0 %19
+      %22 CALL %20 ==> %23
+      %23 LABEL 1 1
+      %24 = POP 0
+      %25 = CONST-I64 2
+      %26 = OP2 %1 - %25
+      %27 = CONST fib
+      %28 PUT 0 %26
+      %29 CALL %27 ==> %30
+      %30 LABEL 1 1
+      %31 = POP 0
+      %32 = OP2 %24 + %31
       %33 PUT 0 %32
       %34 RET
   "#]].assert_eq(out.drain(..).as_ref());
