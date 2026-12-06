@@ -1,6 +1,6 @@
 use crate::ast::Bind;
 use crate::ast::Cmp;
-use crate::ast::Cond;
+use crate::ast::IfCond;
 use crate::ast::Expr;
 use crate::ast::Fun;
 use crate::ast::Item;
@@ -32,7 +32,7 @@ struct Parser<'a, 'b> {
   binds: Vec<Bind>,
   exprs: Vec<Expr>,
   stmts: Vec<Stmt>,
-  conds: Vec<Cond>,
+  conds: Vec<IfCond>,
   symbol_table: SymbolTable,
   error: Option<ParseError>,
 }
@@ -58,8 +58,9 @@ enum Priority {
 }
 
 fn next<'a, 'b>(
-  source: &'b [(Token, bool, &'a [u8])],
-) -> ((Token, bool, &'a [u8]), &'b [(Token, bool, &'a [u8])]) {
+    source: &'b [(Token, bool, &'a [u8])],
+  ) -> ((Token, bool, &'a [u8]), &'b [(Token, bool, &'a [u8])])
+{
   match source.split_first() {
   | None => ((Token::Eof, false, &[]), &[]),
   | Some((&(x, y, z), source)) => ((x, y, z), source),
@@ -115,6 +116,7 @@ impl<'a, 'b> Parser<'a, 'b> {
   }
 
   fn parse_item_list(&mut self) {
+    // TODO: recovery by searching for item keywords?
     loop {
       match self.token() {
       | Token::Eof => break,
@@ -173,8 +175,7 @@ impl<'a, 'b> Parser<'a, 'b> {
     self.parse_token(Token::RParen);
     let n = self.parse_block();
     self.on_fun(name, m, n);
-    let e = replace(&mut self.error, None);
-    match e {
+    match replace(&mut self.error, None) {
     | None => Ok(()),
     | Some(e) => Err(e),
     }
@@ -587,15 +588,15 @@ impl<'a, 'b> Parser<'a, 'b> {
     self.stmts.pop_list(n).collect()
   }
 
-  fn push_cond(&mut self, x: Cond) {
+  fn push_cond(&mut self, x: IfCond) {
     self.conds.push(x);
   }
 
-  fn pop_cond(&mut self) -> Cond {
+  fn pop_cond(&mut self) -> IfCond {
     self.conds.pop().unwrap()
   }
 
-  fn pop_cond_list(&mut self, n: usize) -> Box<[Cond]> {
+  fn pop_cond_list(&mut self, n: usize) -> Box<[IfCond]> {
     self.conds.pop_list(n).collect()
   }
 
@@ -676,7 +677,7 @@ impl<'a, 'b> Parser<'a, 'b> {
   fn on_if_cond(&mut self, n_stmts: usize) {
     let y = self.pop_stmt_list(n_stmts);
     let x = self.pop_expr();
-    self.push_cond(Cond(x, y));
+    self.push_cond(IfCond(x, y));
   }
 
   fn on_if(&mut self, n_conds: usize, n_stmts: Option<usize>) {

@@ -5,7 +5,7 @@
 use crate::ast;
 use crate::ast::Expr;
 use crate::ast::Stmt;
-use crate::ast::Cond;
+use crate::ast::IfCond;
 use crate::prelude::*;
 use crate::ssa_0 as ssa;
 use crate::ssa_0::Inst;
@@ -537,13 +537,13 @@ impl Ctx {
       let mut m;
       let mut n = 0;
       {
-        let Cond(p, a) = x;
+        let IfCond(p, a) = x;
         let p = self.compile_expr_cond(p);
         m = p.0;
         let _ = self.out.emit_join(0, &mut self.stack.cond1, p.1);
         n += self.compile_block(a, IntoPoint);
       }
-      for Cond(p, a) in y.iter() {
+      for IfCond(p, a) in y.iter() {
         let _ = self.out.emit_join(0, &mut self.stack.cond0, m);
         let p = self.compile_expr_cond(p);
         m = p.0;
@@ -559,25 +559,6 @@ impl Ctx {
       }
       self.yield_point(n, into)
     }
-    /*
-    | &Expr::If(ref e) => {
-      let (ref x, ref ys) = **e;
-      let x = self.compile_expr_cond(x);
-      self.stack.point.extend(self.stack.cond0.pop_list(x.0)); // false
-      let _ = self.out.emit_join(0, &mut self.stack.cond1, x.1); // true
-      let n = self.compile_block(ys, IntoPoint);
-      self.yield_point(x.0 + n, into)
-    }
-    | &Expr::IfElse(ref e) => {
-      let (ref x, ref ys, ref zs) = **e;
-      let x = self.compile_expr_cond(x);
-      let _ = self.out.emit_join(0, &mut self.stack.cond0, x.0); // false
-      let m = self.compile_block(zs, IntoPoint);
-      let _ = self.out.emit_join(0, &mut self.stack.cond1, x.1); // true
-      let n = self.compile_block(ys, IntoPoint);
-      self.yield_point(m + n, into)
-    }
-    */
     | &Expr::GetField(ref e) => {
       let (ref x, s) = **e;
       let x = self.compile_expr(x, IntoValue);

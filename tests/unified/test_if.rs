@@ -151,7 +151,18 @@ fn test_if_const() {
         2
       }
     }
-  ",
+    fun bar() {
+      if (false) {
+        1
+      } elif (false) {
+        2
+      } elif (true) {
+        3
+      } else {
+        4
+      }
+    }
+    ",
   );
 
   expect![[r#"
@@ -160,6 +171,11 @@ fn test_if_const() {
       %1 = CONST-I64 1
       %2 PUT 0 %1
       %3 RET
+      === fun bar ===
+      %4 LABEL 0 0
+      %5 = CONST-I64 4
+      %6 PUT 0 %5
+      %7 RET
   "#]].assert_eq(out.drain(..).as_ref());
 }
 
