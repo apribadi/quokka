@@ -1,6 +1,11 @@
 use crate::symbol::Symbol;
 
 #[derive(Debug)]
+pub struct Module {
+  pub items: Box<[Item]>,
+}
+
+#[derive(Debug)]
 pub enum Item {
   Fun(Box<Fun>),
 }

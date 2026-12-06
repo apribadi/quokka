@@ -11,10 +11,10 @@ use crate::ssa_0 as ssa;
 use crate::ssa_0::Inst;
 use crate::symbol::Symbol;
 
-pub fn compile(item_list: &[ast::Item]) -> ssa::Module {
+pub fn compile(module: &ast::Module) -> ssa::Module {
   let mut ctx = Ctx::new();
 
-  for ast::Item::Fun(f) in item_list.iter() {
+  for ast::Item::Fun(f) in module.items.iter() {
     let name = f.name;
     let pos = ctx.out.code.len();
     ctx.scope.enter();

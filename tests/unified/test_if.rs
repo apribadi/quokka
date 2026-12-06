@@ -173,7 +173,7 @@ fn test_if_const() {
       %3 RET
       === fun bar ===
       %4 LABEL 0 0
-      %5 = CONST-I64 4
+      %5 = CONST-I64 3
       %6 PUT 0 %5
       %7 RET
   "#]].assert_eq(out.drain(..).as_ref());

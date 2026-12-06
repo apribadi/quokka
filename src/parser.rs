@@ -7,6 +7,7 @@ use crate::ast::Item;
 use crate::ast::Op1;
 use crate::ast::Op2;
 use crate::ast::Stmt;
+use crate::ast::Module;
 use crate::lexer::scan;
 use crate::prelude::*;
 use crate::symbol::Symbol;
@@ -15,11 +16,13 @@ use crate::token::Token;
 
 // TODO: consider defining a token immediately following a "}" as never attached
 
-pub fn parse(source: &[u8]) -> Box<[Item]> {
+pub fn parse(source: &[u8]) -> Module {
   let source = scan(source);
   let mut t = Parser::new(&source);
   t.parse_item_list();
-  t.items.into_boxed_slice()
+  Module {
+    items: t.items.into_boxed_slice()
+  }
 }
 
 struct Parser<'a, 'b> {

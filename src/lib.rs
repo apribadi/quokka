@@ -1,11 +1,13 @@
 pub mod ast;
+pub mod prim;
 pub mod compile_0;
 pub mod dfa;
 pub mod lexer;
 pub mod parser;
 pub mod prelude;
 pub mod simplify_0;
-pub mod ssa_0;
+pub mod ssa_0; // untyped
+pub mod ssa_1; // polymorphic
 pub mod symbol;
 pub mod token;
 pub mod unionfind;
