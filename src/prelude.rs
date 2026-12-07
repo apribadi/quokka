@@ -32,3 +32,13 @@ impl<T> Emit<T> for Vec<T> {
     i
   }
 }
+
+pub(crate) mod list {
+  pub(crate) fn init<T>(n: usize, f: impl FnMut(usize) -> T) -> Box<[T]> {
+    (0 .. n).map(f).collect()
+  }
+
+  pub(crate) fn map<T, U>(x: &[T], f: impl FnMut(&T) -> U) -> Box<[U]> {
+    x.iter().map(f).collect()
+  }
+}
