@@ -15,11 +15,11 @@ fn test_projection() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 1 2
-      %1 = POP 0
-      %2 = CONST-I64 2
-      %3 = CONST-I64 3
-      %4 = CONST-I64 1
+      %0 LABEL 1 2 : [Var(999)] [Var(999), Var(999)]
+      %1 = POP 0 : Var(999)
+      %2 = CONST-I64 2 : Atom(I64)
+      %3 = CONST-I64 3 : Atom(I64)
+      %4 = CONST-I64 1 : Atom(I64)
       %5 = %1 [ .a ]
       %6 = %5 [ .b ]
       %7 = %6 [ %4 ]

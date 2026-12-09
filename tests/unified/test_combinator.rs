@@ -15,8 +15,8 @@ fn test_id() {
 
   expect![[r#"
       === fun id ===
-      %0 LABEL 1 1
-      %1 = POP 0
+      %0 LABEL 1 1 : [Var(999)] [Var(999)]
+      %1 = POP 0 : Var(999)
       %2 PUT 0 %1
       %3 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -41,55 +41,55 @@ fn test_apply() {
 
   expect![[r#"
       === fun app1 ===
-      %0 LABEL 2 1
-      %1 = POP 0
-      %2 = POP 1
+      %0 LABEL 2 1 : [Var(999), Var(999)] [Var(999)]
+      %1 = POP 0 : Var(999)
+      %2 = POP 1 : Var(999)
       %3 PUT 0 %2
       %4 TAIL-CALL %1
       === fun app2 ===
-      %5 LABEL 3 2
-      %6 = POP 0
-      %7 = POP 1
-      %8 = POP 2
+      %5 LABEL 3 2 : [Var(999), Var(999), Var(999)] [Var(999), Var(999)]
+      %6 = POP 0 : Var(999)
+      %7 = POP 1 : Var(999)
+      %8 = POP 2 : Var(999)
       %9 PUT 0 %7
       %10 PUT 1 %8
       %11 TAIL-CALL %6
       === fun id ===
-      %12 LABEL 1 1
-      %13 = POP 0
+      %12 LABEL 1 1 : [Var(999)] [Var(999)]
+      %13 = POP 0 : Var(999)
       %14 PUT 0 %13
       %15 RET
       === fun flip ===
-      %16 LABEL 2 2
-      %17 = POP 0
-      %18 = POP 1
+      %16 LABEL 2 2 : [Var(999), Var(999)] [Var(999), Var(999)]
+      %17 = POP 0 : Var(999)
+      %18 = POP 1 : Var(999)
       %19 PUT 0 %18
       %20 PUT 1 %17
       %21 RET
       === fun foo ===
-      %22 LABEL 1 2
-      %23 = POP 0
-      %24 = CONST id
-      %25 = CONST app1
+      %22 LABEL 1 2 : [Var(999)] [Var(999), Var(999)]
+      %23 = POP 0 : Var(999)
+      %24 = CONST id : Var(999)
+      %25 = CONST app1 : Var(999)
       %26 PUT 0 %24
       %27 PUT 1 %23
       %28 TAIL-CALL %25
       === fun bar ===
-      %29 LABEL 2 3
-      %30 = POP 0
-      %31 = POP 1
-      %32 = CONST flip
-      %33 = CONST app2
+      %29 LABEL 2 3 : [Var(999), Var(999)] [Var(999), Var(999), Var(999)]
+      %30 = POP 0 : Var(999)
+      %31 = POP 1 : Var(999)
+      %32 = CONST flip : Var(999)
+      %33 = CONST app2 : Var(999)
       %34 PUT 0 %32
       %35 PUT 1 %30
       %36 PUT 2 %31
       %37 TAIL-CALL %33
       === fun baz ===
-      %38 LABEL 1 3
-      %39 = POP 0
-      %40 = CONST app1
-      %41 = CONST id
-      %42 = CONST app2
+      %38 LABEL 1 3 : [Var(999)] [Var(999), Var(999), Var(999)]
+      %39 = POP 0 : Var(999)
+      %40 = CONST app1 : Var(999)
+      %41 = CONST id : Var(999)
+      %42 = CONST app2 : Var(999)
       %43 PUT 0 %40
       %44 PUT 1 %41
       %45 PUT 2 %39

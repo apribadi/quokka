@@ -6,6 +6,7 @@ pub(crate) use hashbrown::hash_map::HashMap;
 pub(crate) use hashbrown::hash_set::HashSet;
 pub(crate) use std::debug_assert_matches;
 pub(crate) use std::fmt::Write;
+pub(crate) use std::iter::zip;
 pub(crate) use std::mem::replace;
 pub(crate) use std::mem::swap;
 pub(crate) use std::num::NonZeroU64;
@@ -40,5 +41,12 @@ pub(crate) mod list {
 
   pub(crate) fn map<T, U>(x: &[T], f: impl FnMut(&T) -> U) -> Box<[U]> {
     x.iter().map(f).collect()
+  }
+
+  pub(crate) fn try_map<T, U, E>(x: &[T], f: impl FnMut(&T) -> Result<U, E>) -> Result<Box<[U]>, E> {
+    let mut y = Vec::new();
+    let mut f = f;
+    for t in x { y.push(f(t)?); }
+    Ok(y.into_boxed_slice())
   }
 }

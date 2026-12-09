@@ -4,19 +4,29 @@ pub(crate) use expect_test::expect;
 pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   let module = quokka::parser::parse(source.as_bytes());
   let module = quokka::compile_0::compile(&module);
-  // dump(out, &module);
-  // write!(out, "\nSIMPLIFIED\n\n");
   let module = quokka::simplify_0::simplify(module);
-  dump(out, &module);
+  let typing = quokka::typecheck::typecheck(&module);
+  dump(out, &module, &typing);
 }
 
-fn dump(out: &mut impl std::fmt::Write, module: &quokka::ssa_0::Module) {
-  for f in module.funs.iter() {
-    if let Some(s) = f.name {
-      write!(out, "=== fun {} ===\n", s);
-      for i in f.pos .. f.pos + f.len {
-        let inst = module.code[i];
-        write!(out, "%{} {}\n", i, inst);
+fn dump(
+    out: &mut impl std::fmt::Write,
+    module: &quokka::ssa_0::Module,
+    typing:
+      &Result<
+        Box<[quokka::typecheck::TypeAnnot]>,
+        quokka::typecheck::TypeError
+      >,
+  )
+{
+  if let Ok(typing) = typing {
+    for f in module.funs.iter() {
+      if let Some(s) = f.name {
+        write!(out, "=== fun {} ===\n", s);
+        for i in f.pos .. f.pos + f.len {
+          let inst = module.code[i];
+          write!(out, "%{} {}{}\n", i, inst, &typing[i]);
+        }
       }
     }
   }

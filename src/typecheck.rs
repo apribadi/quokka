@@ -6,8 +6,9 @@ use crate::ssa_0::Inst;
 use crate::ssa_0::Module;
 use crate::ssa_0::Op1;
 use crate::ssa_0::Op2;
-use crate::ssa_1::PrimOp1;
-use crate::ssa_1::PrimOp2;
+use crate::primop::PrimOp1;
+use crate::primop::PrimOp2;
+use crate::symbol::Symbol;
 use crate::type_::Type;
 use crate::type_::TypeAtom;
 use crate::type_::TypeScheme;
@@ -15,33 +16,38 @@ use crate::type_::TypeTuple;
 use crate::unionfind::UnionFind;
 
 pub fn typecheck(module: &Module)
-  -> Result<(), TypeError>
+  -> Result<Box<[TypeAnnot]>, TypeError>
 {
+  let mut global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
+  let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
   let mut solver = Solver::new();
 
-  let mut typing =
+  let mut code =
     list::map(&module.code, |inst|
       match inst {
       | &Inst::Label(m, n) =>
-        InstType::Label(
+        InstTyped::Label(
           list::init(m, |_| solver.fresh()),
           list::init(n, |_| solver.fresh())),
-      | &Inst::ConstBool(..) =>
-        InstType::Value(solver.instantiate_atom(TypeAtom::Bool)),
-      | &Inst::ConstI64(..) =>
-        InstType::Value(solver.instantiate_atom(TypeAtom::I64)),
-      | &Inst::Pop(..) =>
-        InstType::Value(solver.fresh()),
-      | &Inst::Cmp(op, ..) =>
-        InstType::Op2(solver.fresh(), resolve_cmp(op)),
-      | &Inst::Op1(op, ..) =>
-        InstType::Op1(solver.fresh(), resolve_op1(op)),
-      | &Inst::Op2(op, ..) =>
-        InstType::Op2(solver.fresh(), resolve_op2(op)),
+      | &Inst::ConstBool(x) =>
+        InstTyped::ConstBool(x, solver.instantiate_atom(TypeAtom::Bool)),
+      | &Inst::ConstI64(x) =>
+        InstTyped::ConstI64(x, solver.instantiate_atom(TypeAtom::I64)),
+      | &Inst::Cmp(op, x, y) =>
+        InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.fresh()),
+      | &Inst::Op1(op, x) =>
+        InstTyped::Op1(op, x, resolve_op1(op), solver.fresh()),
+      | &Inst::Op2(op, x, y) =>
+        InstTyped::Op2(op, x, y, resolve_op2(op), solver.fresh()),
+      | &Inst::Const(s) =>
+        InstTyped::Const(s, solver.fresh()),
+      | &Inst::Pop(i) =>
+        InstTyped::Pop(i, solver.fresh()),
+      | &Inst::DefLocal(x) =>
+        InstTyped::DefLocal(x, solver.fresh()),
+      | &Inst::GetLocal(x) =>
+        InstTyped::GetLocal(x, solver.fresh()),
       | &Inst::Put(..)
-      | &Inst::Const(..)
-      | &Inst::DefLocal(..)
-      | &Inst::GetLocal(..)
       | &Inst::SetLocal(..)
       | &Inst::GetField(..)
       | &Inst::SetField(..)
@@ -54,12 +60,68 @@ pub fn typecheck(module: &Module)
       | &Inst::TailCall(..)
       | &Inst::Ret
       | &Inst::Fail => {
-        InstType::Nil
+        InstTyped::Fail
       }
       }
     );
 
-  Err(TypeError::Error)
+  let mut block_args: &[TypeId] = &[];
+  let mut block_outs: &[TypeId] = &[];
+
+  for f in module.funs.iter() {
+    for inst in f.pos .. f.pos + f.len {
+      match &code[inst] {
+      | &InstTyped::Label(ref a, ref b) => {
+        block_args = a;
+        block_outs = b;
+      }
+      | &InstTyped::Pop(i, t) => {
+        solver.unify(t, block_args[i]);
+      }
+      | &InstTyped::Cmp(_, _, _, primop, t) => {
+        solver.unify_atom(t, primop.out_type());
+      }
+      | _ => {
+      }
+      }
+    }
+
+    solver.propagate();
+  }
+
+  let annot =
+    list::try_map(&code,  |inst_type| {
+      let annot =
+        match inst_type {
+        | &InstTyped::Label(ref a, ref b) =>
+          TypeAnnot::Label(
+            list::try_map(a, |&u| solver.resolve_type(u))?,
+            list::try_map(b, |&v| solver.resolve_type(v))?),
+        | &InstTyped::DefLocal(_, t) =>
+          TypeAnnot::Local(solver.resolve_type(t)?),
+        | &InstTyped::GetLocal(_, t) =>
+          TypeAnnot::Value(solver.resolve_type(t)?),
+        | &InstTyped::Cmp(_, _, _, op, t) =>
+          TypeAnnot::Op2(op, solver.resolve_type(t)?),
+        | &InstTyped::Op1(_, _, primop, t) =>
+          TypeAnnot::Op1(primop, solver.resolve_type(t)?),
+        | &InstTyped::Op2(_, _, _, op, t) =>
+          TypeAnnot::Op2(op, solver.resolve_type(t)?),
+        | &InstTyped::Pop(_, t) =>
+          TypeAnnot::Value(solver.resolve_type(t)?),
+        | &InstTyped::ConstBool(_, t) =>
+          TypeAnnot::Value(solver.resolve_type(t)?),
+        | &InstTyped::ConstI64(_, t) =>
+          TypeAnnot::Value(solver.resolve_type(t)?),
+        | &InstTyped::Const(_, t) =>
+          TypeAnnot::Value(solver.resolve_type(t)?),
+        | _ =>
+          TypeAnnot::Nil,
+        };
+      Ok(annot)
+    })?;
+
+  Ok(annot)
 }
 
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
@@ -92,19 +154,62 @@ fn resolve_op2(op: Op2) -> PrimOp2 {
   }
 }
 
+#[derive(Debug)]
 pub enum TypeError {
   Error
 }
 
-#[derive(Clone, Copy)]
-pub struct TypeId(pub usize);
+#[derive(Clone, Copy, Debug)]
+struct TypeId(usize);
 
 enum InstType {
-  Nil,
   Label(Box<[TypeId]>, Box<[TypeId]>),
-  Op1(TypeId, PrimOp1),
-  Op2(TypeId, PrimOp2),
+  Local(TypeId),
+  Nil,
+  PrimOp1(PrimOp1, TypeId),
+  PrimOp2(PrimOp2, TypeId),
   Value(TypeId),
+}
+
+type Index = usize;
+type Label = usize;
+type Local = usize;
+type Value = usize;
+
+enum InstTyped {
+  Label(Box<[TypeId]>, Box<[TypeId]>),
+  Pop(Index, TypeId),
+  Put(Index, Value, TypeId),
+  Const(Symbol, TypeId),
+  ConstBool(bool, TypeId),
+  ConstI64(i64, TypeId),
+  DefLocal(Value, TypeId),
+  GetLocal(Local, TypeId),
+  SetLocal(Local, Value),
+  GetField(Value, Symbol, TypeId),
+  SetField(Value, Symbol, Value),
+  GetIndex(Value, Value, TypeId),
+  SetIndex(Value, Value, Value),
+  Cmp(Cmp, Value, Value, PrimOp2, TypeId),
+  Not(Value, TypeId),
+  Op1(Op1, Value, PrimOp1, TypeId),
+  Op2(Op2, Value, Value, PrimOp2, TypeId),
+  Jump(Label),
+  Cond(Value, Label, Label),
+  Call(Value, Label),
+  TailCall(Value),
+  Ret,
+  Fail,
+}
+
+#[derive(Debug)]
+pub enum TypeAnnot {
+  Label(Box<[Type]>, Box<[Type]>),
+  Local(Type),
+  Nil,
+  Op1(PrimOp1, Type),
+  Op2(PrimOp2, Type),
+  Value(Type),
 }
 
 enum TypeState {
@@ -114,14 +219,10 @@ enum TypeState {
   Fresh,
   Fun(Box<[TypeId]>, TypeId),
   Tuple(Box<[TypeId]>),
+  Var(usize),
 }
 
-struct Ctx {
-  typing: Box<[InstType]>,
-  solver: Solver,
-}
-
-struct Solver {
+pub struct Solver {
   find: UnionFind<TypeState>,
   todo: Vec<(TypeId, TypeId)>,
 }
@@ -187,6 +288,7 @@ impl Solver {
     self.todo.push((t, u));
   }
 
+  /*
   fn unify_array(&mut self, s: TypeId, a: TypeId) {
     match &mut self.find[s.0] {
     | state @ &mut TypeState::Fresh => {
@@ -200,6 +302,7 @@ impl Solver {
     }
     }
   }
+  */
 
   fn unify_atom(&mut self, s: TypeId, t: TypeAtom) {
     match &mut self.find[s.0] {
@@ -215,22 +318,6 @@ impl Solver {
   }
 
   /*
-  fn unify_fun(&mut self, s: TypeId, a: TypeId, b: TypeId) {
-    match &mut self.find[s.0] {
-    | state @ &mut TypeState::Fresh => {
-      *state = TypeState::Fun(a, b);
-    }
-    | &mut TypeState::Fun(c, d) => {
-      self.todo.push((a, c));
-      self.todo.push((b, d));
-    }
-    | state => {
-      *state = TypeState::Error;
-    }
-    }
-  }
-  */
-
   fn unify_tuple<'a, T>(&mut self, s: TypeId, t: T)
   where
     T: IntoIterator<IntoIter: ExactSizeIterator<Item = &'a TypeId>>
@@ -250,6 +337,7 @@ impl Solver {
     }
     }
   }
+  */
 
   fn propagate(&mut self) {
     while let Some((t, u)) = self.todo.pop() {
@@ -265,13 +353,13 @@ impl Solver {
       | (&mut TypeState::Atom(t), Some(TypeState::Atom(u))) if t == u => {
       }
       | (&mut TypeState::Fun(ref a, b), Some(TypeState::Fun(ref c, d))) if a.len() == c.len() => {
-        for (&u, &v) in a.iter().zip(c.iter()) {
+        for (&u, &v) in zip(a, c) {
           self.todo.push((u, v));
         }
         self.todo.push((b, d));
       }
       | (&mut TypeState::Tuple(ref t), Some(TypeState::Tuple(ref u))) if t.len() == u.len() => {
-        for (&a, &b) in t.iter().zip(u.iter()) {
+        for (&a, &b) in zip(t, u) {
           self.todo.push((a, b));
         }
       }
@@ -281,4 +369,51 @@ impl Solver {
       }
     }
   }
+
+  fn resolve_type(&self, t: TypeId) -> Result<Type, TypeError> {
+    // TODO: handle recursive types
+    let t =
+      match &self.find[t.0] {
+      | &TypeState::Array(a) =>
+        Type::Array(Box::new(self.resolve_type(a)?)),
+      | &TypeState::Atom(t) =>
+        Type::Atom(t),
+      | &TypeState::Fun(ref a, b) =>
+        Type::Fun(list::try_map(&a, |&u| self.resolve_type(u))?, self.resolve_type_tuple(b)?),
+      | &TypeState::Var(i) =>
+        Type::Var(i),
+      | _ =>
+        Type::Var(999)
+        // return Err(TypeError::Error),
+      };
+    Ok(t)
+  }
+
+  fn resolve_type_tuple(&self, t: TypeId) -> Result<TypeTuple, TypeError> {
+    let t =
+      match &self.find[t.0] {
+      | &TypeState::Tuple(ref t) =>
+        TypeTuple::Tuple(list::try_map(&t, |&u| self.resolve_type(u))?),
+      | &TypeState::Var(i) =>
+        TypeTuple::Var(i),
+      | _ =>
+        TypeTuple::Var(999)
+        // return Err(TypeError::Error),
+      };
+    Ok(t)
+  }
 }
+
+impl std::fmt::Display for TypeAnnot {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self {
+    | Self::Label(t, u) => write!(f, " : {:?} {:?}", t, u),
+    | Self::Local(t) => write!(f, " : Local {:?}", t),
+    | Self::Nil => Ok(()),
+    | Self::Op1(op, t) => write!(f, " : {} {:?}", op, t),
+    | Self::Op2(op, t) => write!(f, " : {} {:?}", op, t),
+    | Self::Value(t) => write!(f, " : {:?}", t),
+    }
+  }
+}
+

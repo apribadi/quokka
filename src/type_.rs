@@ -1,6 +1,7 @@
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum TypeAtom {
   Bool,
+  F64,
   I64,
 }
 
@@ -18,6 +19,7 @@ pub enum TypeHead<V, T, I> {
 pub struct TypeId(pub usize);
 */
 
+#[derive(Debug)]
 pub enum Type {
   Array(Box<Type>),
   Atom(TypeAtom),
@@ -25,9 +27,26 @@ pub enum Type {
   Var(usize),
 }
 
+#[derive(Debug)]
 pub enum TypeTuple {
   Tuple(Box<[Type]>),
   Var(usize),
 }
 
 pub struct TypeScheme(pub usize, pub Type);
+
+impl TypeAtom {
+  pub fn as_str(&self) -> &'static str {
+    match self {
+      &Self::Bool => "bool",
+      &Self::F64 => "f64",
+      &Self::I64 => "i64",
+    }
+  }
+}
+
+impl std::fmt::Display for TypeAtom {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.write_str(self.as_str())
+  }
+}

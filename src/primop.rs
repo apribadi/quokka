@@ -1,23 +1,6 @@
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum PrimType {
-  Bool,
-  F64,
-  I64,
-}
-
-use PrimType::*;
-
-impl std::fmt::Display for PrimType {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    let s =
-      match self {
-        &Self::Bool => "bool",
-        &Self::F64 => "f64",
-        &Self::I64 => "i64",
-      };
-    f.write_str(s)
-  }
-}
+use crate::type_::TypeAtom::Bool;
+use crate::type_::TypeAtom::I64;
+use crate::type_::TypeAtom;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PrimOp1 {
@@ -26,7 +9,7 @@ pub enum PrimOp1 {
   Not,
 }
 
-static OP1_TABLE: [(&'static str, PrimType, PrimType); 3] = [
+static OP1_TABLE: [(&'static str, TypeAtom, TypeAtom); 3] = [
   ("bitnot.i64", I64, I64),
   ("neg.i64", I64, I64),
   ("not", Bool, Bool),
@@ -37,11 +20,11 @@ impl PrimOp1 {
     OP1_TABLE[*self as usize].0
   }
 
-  pub fn arg_type(&self) -> PrimType {
+  pub fn arg_type(&self) -> TypeAtom {
     OP1_TABLE[*self as usize].1
   }
 
-  pub fn out_type(&self) -> PrimType {
+  pub fn out_type(&self) -> TypeAtom {
     OP1_TABLE[*self as usize].2
   }
 }
@@ -72,7 +55,7 @@ pub enum PrimOp2 {
   SubI64,
 }
 
-static OP2_TABLE: [(&'static str, (PrimType, PrimType), PrimType); 16] = [
+static OP2_TABLE: [(&'static str, (TypeAtom, TypeAtom), TypeAtom); 16] = [
   ("add.i64", (I64, I64), I64),
   ("bitand.i64", (I64, I64), I64),
   ("bitor.i64", (I64, I64), I64),
@@ -96,11 +79,11 @@ impl PrimOp2 {
     OP2_TABLE[*self as usize].0
   }
 
-  pub fn arg_type(&self) -> (PrimType, PrimType) {
+  pub fn arg_type(&self) -> (TypeAtom, TypeAtom) {
     OP2_TABLE[*self as usize].1
   }
 
-  pub fn out_type(&self) -> PrimType {
+  pub fn out_type(&self) -> TypeAtom {
     OP2_TABLE[*self as usize].2
   }
 }

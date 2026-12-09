@@ -5,7 +5,7 @@ pub mod dfa;
 pub mod lexer;
 pub mod parser;
 pub mod prelude;
-pub mod prim;
+pub mod primop;
 pub mod simplify_0;
 pub mod ssa_0; // untyped
 pub mod ssa_1; // polymorphic

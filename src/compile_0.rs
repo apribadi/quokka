@@ -749,7 +749,7 @@ impl Ctx {
       self.compile_expr_list(xs, IntoTuple(n));
       // NB: we bind from left to right, so later bindings shadow earlier
       // ones.
-      for (s, x) in ss.iter().zip(self.stack.value.pop_list(n)) {
+      for (s, x) in zip(ss, self.stack.value.pop_list(n)) {
         if let Some(s) = s.name {
           self.scope.bind(s, Referent::Value(x));
         }
