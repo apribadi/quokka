@@ -25,32 +25,32 @@ fn test_if() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 3 0 : [Var(999), Var(999), Var(999)] []
+      %0 LABEL [Var(999), Var(999), Var(999)] []
       %1 = POP 0 : Var(999)
       %2 = POP 1 : Var(999)
       %3 = POP 2 : Var(999)
       %4 COND %1 ==> %9 %5
-      %5 LABEL 0 1 : [] [Var(999)]
+      %5 LABEL [] [Atom(I64)]
       %6 = CONST-I64 1 : Atom(I64)
       %7 PUT 0 %6
       %8 JUMP ==> %25
-      %9 LABEL 0 0 : [] []
+      %9 LABEL [] []
       %10 COND %2 ==> %15 %11
-      %11 LABEL 0 1 : [] [Var(999)]
+      %11 LABEL [] [Atom(I64)]
       %12 = CONST-I64 2 : Atom(I64)
       %13 PUT 0 %12
       %14 JUMP ==> %25
-      %15 LABEL 0 0 : [] []
+      %15 LABEL [] []
       %16 COND %3 ==> %21 %17
-      %17 LABEL 0 1 : [] [Var(999)]
+      %17 LABEL [] [Atom(I64)]
       %18 = CONST-I64 3 : Atom(I64)
       %19 PUT 0 %18
       %20 JUMP ==> %25
-      %21 LABEL 0 1 : [] [Var(999)]
+      %21 LABEL [] [Atom(I64)]
       %22 = CONST-I64 4 : Atom(I64)
       %23 PUT 0 %22
       %24 JUMP ==> %25
-      %25 LABEL 1 1 : [Var(999)] [Var(999)]
+      %25 LABEL [Var(999)] [Var(999)]
       %26 = POP 0 : Var(999)
       %27 = CONST-I64 5 : Atom(I64)
       %28 = OP2 %26 + %27 : add.i64 Var(999)
@@ -78,20 +78,20 @@ fn test_if_short_circuit_and() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 3 0 : [Var(999), Var(999), Var(999)] []
+      %0 LABEL [Var(999), Var(999), Var(999)] []
       %1 = POP 0 : Var(999)
       %2 = POP 1 : Var(999)
       %3 = POP 2 : Var(999)
       %4 COND %1 ==> %13 %5
-      %5 LABEL 0 0 : [] []
+      %5 LABEL [] []
       %6 COND %2 ==> %13 %7
-      %7 LABEL 0 0 : [] []
+      %7 LABEL [] []
       %8 COND %3 ==> %13 %9
-      %9 LABEL 0 1 : [] [Var(999)]
+      %9 LABEL [] [Atom(I64)]
       %10 = CONST-I64 1 : Atom(I64)
       %11 PUT 0 %10
       %12 RET
-      %13 LABEL 0 1 : [] [Var(999)]
+      %13 LABEL [] [Atom(I64)]
       %14 = CONST-I64 2 : Atom(I64)
       %15 PUT 0 %14
       %16 RET
@@ -117,20 +117,20 @@ fn test_if_short_circuit_or() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 3 0 : [Var(999), Var(999), Var(999)] []
+      %0 LABEL [Var(999), Var(999), Var(999)] []
       %1 = POP 0 : Var(999)
       %2 = POP 1 : Var(999)
       %3 = POP 2 : Var(999)
       %4 COND %1 ==> %5 %9
-      %5 LABEL 0 0 : [] []
+      %5 LABEL [] []
       %6 COND %2 ==> %7 %9
-      %7 LABEL 0 0 : [] []
+      %7 LABEL [] []
       %8 COND %3 ==> %13 %9
-      %9 LABEL 0 1 : [] [Var(999)]
+      %9 LABEL [] [Atom(I64)]
       %10 = CONST-I64 1 : Atom(I64)
       %11 PUT 0 %10
       %12 RET
-      %13 LABEL 0 1 : [] [Var(999)]
+      %13 LABEL [] [Atom(I64)]
       %14 = CONST-I64 2 : Atom(I64)
       %15 PUT 0 %14
       %16 RET
@@ -167,12 +167,12 @@ fn test_if_const() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 0 0 : [] []
+      %0 LABEL [] [Atom(I64)]
       %1 = CONST-I64 1 : Atom(I64)
       %2 PUT 0 %1
       %3 RET
       === fun bar ===
-      %4 LABEL 0 0 : [] []
+      %4 LABEL [] [Atom(I64)]
       %5 = CONST-I64 3 : Atom(I64)
       %6 PUT 0 %5
       %7 RET
@@ -198,14 +198,14 @@ fn test_if_not() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 1 0 : [Var(999)] []
+      %0 LABEL [Var(999)] []
       %1 = POP 0 : Var(999)
       %2 COND %1 ==> %3 %7
-      %3 LABEL 0 1 : [] [Var(999)]
+      %3 LABEL [] [Atom(I64)]
       %4 = CONST-I64 1 : Atom(I64)
       %5 PUT 0 %4
       %6 RET
-      %7 LABEL 0 1 : [] [Var(999)]
+      %7 LABEL [] [Atom(I64)]
       %8 = CONST-I64 2 : Atom(I64)
       %9 PUT 0 %8
       %10 RET
@@ -255,46 +255,46 @@ fn test_if_simplify() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 2 0 : [Var(999), Var(999)] []
+      %0 LABEL [Var(999), Var(999)] []
       %1 = POP 0 : Var(999)
       %2 = POP 1 : Var(999)
       %3 COND %1 ==> %4 %6
-      %4 LABEL 0 0 : [] []
+      %4 LABEL [] []
       %5 COND %2 ==> %10 %6
-      %6 LABEL 0 1 : [] [Var(999)]
+      %6 LABEL [] [Atom(I64)]
       %7 = CONST-I64 1 : Atom(I64)
       %8 PUT 0 %7
       %9 RET
-      %10 LABEL 0 1 : [] [Var(999)]
+      %10 LABEL [] [Atom(I64)]
       %11 = CONST-I64 2 : Atom(I64)
       %12 PUT 0 %11
       %13 RET
       === fun bar ===
-      %14 LABEL 1 0 : [Var(999)] []
+      %14 LABEL [Var(999)] []
       %15 = POP 0 : Var(999)
       %16 COND %15 ==> %21 %17
-      %17 LABEL 0 1 : [] [Var(999)]
+      %17 LABEL [] [Atom(I64)]
       %18 = CONST-I64 1 : Atom(I64)
       %19 PUT 0 %18
       %20 RET
-      %21 LABEL 0 1 : [] [Var(999)]
+      %21 LABEL [] [Atom(I64)]
       %22 = CONST-I64 2 : Atom(I64)
       %23 PUT 0 %22
       %24 RET
       === fun baz ===
-      %25 LABEL 1 0 : [Var(999)] []
+      %25 LABEL [Var(999)] []
       %26 = POP 0 : Var(999)
       %27 COND %26 ==> %32 %28
-      %28 LABEL 0 1 : [] [Var(999)]
+      %28 LABEL [] [Atom(I64)]
       %29 = CONST-I64 1 : Atom(I64)
       %30 PUT 0 %29
       %31 RET
-      %32 LABEL 0 1 : [] [Var(999)]
+      %32 LABEL [] [Atom(I64)]
       %33 = CONST-I64 2 : Atom(I64)
       %34 PUT 0 %33
       %35 RET
       === fun qux ===
-      %36 LABEL 1 0 : [Var(999)] []
+      %36 LABEL [Var(999)] [Atom(I64)]
       %37 = POP 0 : Var(999)
       %38 = CONST-I64 2 : Atom(I64)
       %39 PUT 0 %38

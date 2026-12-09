@@ -15,7 +15,7 @@ fn test_math_ops() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 2 1 : [Var(999), Var(999)] [Var(999)]
+      %0 LABEL [Var(999), Var(999)] [Var(999)]
       %1 = POP 0 : Var(999)
       %2 = POP 1 : Var(999)
       %3 = OP1 ^ %1 : bitnot.i64 Var(999)

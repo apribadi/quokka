@@ -13,9 +13,9 @@ fn test_while() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 0 0 : [] []
+      %0 LABEL [] []
       %1 JUMP ==> %2
-      %2 LABEL 0 0 : [] []
+      %2 LABEL [] []
       %3 JUMP ==> %2
   "#]].assert_eq(out.drain(..).as_ref());
 }

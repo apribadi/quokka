@@ -16,22 +16,22 @@ fn test_loop() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 0 0 : [] []
+      %0 LABEL [] [Atom(I64)]
       %1 = CONST-I64 1 : Atom(I64)
       %2 PUT 0 %1
       %3 RET
       === fun bar ===
-      %4 LABEL 0 0 : [] []
+      %4 LABEL [] []
       %5 JUMP ==> %6
-      %6 LABEL 0 0 : [] []
+      %6 LABEL [] []
       %7 JUMP ==> %6
       === fun baz ===
-      %8 LABEL 0 0 : [] []
+      %8 LABEL [] [Atom(I64)]
       %9 = CONST-I64 1 : Atom(I64)
       %10 PUT 0 %9
       %11 RET
       === fun qux ===
-      %12 LABEL 0 0 : [] []
+      %12 LABEL [] [Var(999)]
       %13 = CONST-I64 1 : Atom(I64)
       %14 = CONST-I64 2 : Atom(I64)
       %15 = OP2 %13 + %14 : add.i64 Var(999)
@@ -64,7 +64,7 @@ fn test_loop_nest() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL 1 0 : [Var(999)] []
+      %0 LABEL [Var(999)] [Var(999)]
       %1 = POP 0 : Var(999)
       %2 PUT 0 %1
       %3 RET

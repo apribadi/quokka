@@ -14,7 +14,7 @@ fn dump(
     module: &quokka::ssa_0::Module,
     typing:
       &Result<
-        Box<[quokka::typecheck::TypeAnnot]>,
+        Box<[quokka::typecheck::InstTyped<quokka::type_::Type>]>,
         quokka::typecheck::TypeError
       >,
   )
@@ -24,8 +24,10 @@ fn dump(
       if let Some(s) = f.name {
         write!(out, "=== fun {} ===\n", s);
         for i in f.pos .. f.pos + f.len {
-          let inst = module.code[i];
-          write!(out, "%{} {}{}\n", i, inst, &typing[i]);
+          // let inst = module.code[i];
+          // write!(out, "%{} {}{}\n", i, inst, &typing[i]);
+          // w
+          write!(out, "%{} {}\n", i, &typing[i]);
         }
       }
     }
