@@ -16,7 +16,7 @@ use crate::type_::TypeTuple;
 use crate::unionfind::UnionFind;
 
 pub fn typecheck(module: &Module)
-  -> Result<Box<[TypeAnnot]>, TypeError>
+  -> Result<Box<[InstTyped<Type>]>, TypeError>
 {
   let mut global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
@@ -47,21 +47,32 @@ pub fn typecheck(module: &Module)
         InstTyped::DefLocal(x, solver.fresh()),
       | &Inst::GetLocal(x) =>
         InstTyped::GetLocal(x, solver.fresh()),
-      | &Inst::Put(..)
-      | &Inst::SetLocal(..)
-      | &Inst::GetField(..)
-      | &Inst::SetField(..)
-      | &Inst::GetIndex(..)
-      | &Inst::SetIndex(..)
-      | &Inst::Not(..)
-      | &Inst::Jump(..)
-      | &Inst::Cond(..)
-      | &Inst::Call(..)
-      | &Inst::TailCall(..)
-      | &Inst::Ret
-      | &Inst::Fail => {
-        InstTyped::Fail
-      }
+      | &Inst::Put(i, x) =>
+        InstTyped::Put(i, x),
+      | &Inst::SetLocal(v, x) =>
+        InstTyped::SetLocal(v, x),
+      | &Inst::GetField(x, s) =>
+        InstTyped::GetField(x, s, solver.fresh()),
+      | &Inst::SetField(x, s, y) =>
+        InstTyped::SetField(x, s, y),
+      | &Inst::GetIndex(x, y) =>
+        InstTyped::GetIndex(x, y, solver.fresh()),
+      | &Inst::SetIndex(x, y, z) =>
+        InstTyped::SetIndex(x, y, z),
+      | &Inst::Not(x) =>
+        InstTyped::Not(x, solver.fresh()),
+      | &Inst::Jump(a) =>
+        InstTyped::Jump(a),
+      | &Inst::Cond(x, a, b) =>
+        InstTyped::Cond(x, a, b),
+      | &Inst::Call(x, a) =>
+        InstTyped::Call(x, a),
+      | &Inst::TailCall(x) =>
+        InstTyped::TailCall(x),
+      | &Inst::Ret =>
+        InstTyped::Ret,
+      | &Inst::Fail =>
+        InstTyped::Fail,
       }
     );
 
@@ -76,7 +87,19 @@ pub fn typecheck(module: &Module)
         block_outs = b;
       }
       | &InstTyped::Pop(i, t) => {
-        solver.unify(t, block_args[i]);
+        solver.unify(block_args[i], t);
+      }
+      | &InstTyped::Put(i, x) => {
+        solver.unify(block_outs[i], value_type(&code, x));
+      }
+      | &InstTyped::DefLocal(x, t) => {
+        solver.unify(value_type(&code, x), t);
+      }
+      | &InstTyped::GetLocal(v, t) => {
+        solver.unify(local_type(&code, v), t);
+      }
+      | &InstTyped::SetLocal(v, x) => {
+        solver.unify(local_type(&code, v), value_type(&code, x));
       }
       | &InstTyped::Cmp(_, _, _, primop, t) => {
         solver.unify_atom(t, primop.out_type());
@@ -89,39 +112,11 @@ pub fn typecheck(module: &Module)
     solver.propagate();
   }
 
-  let annot =
-    list::try_map(&code,  |inst_type| {
-      let annot =
-        match inst_type {
-        | &InstTyped::Label(ref a, ref b) =>
-          TypeAnnot::Label(
-            list::try_map(a, |&u| solver.resolve_type(u))?,
-            list::try_map(b, |&v| solver.resolve_type(v))?),
-        | &InstTyped::DefLocal(_, t) =>
-          TypeAnnot::Local(solver.resolve_type(t)?),
-        | &InstTyped::GetLocal(_, t) =>
-          TypeAnnot::Value(solver.resolve_type(t)?),
-        | &InstTyped::Cmp(_, _, _, op, t) =>
-          TypeAnnot::Op2(op, solver.resolve_type(t)?),
-        | &InstTyped::Op1(_, _, primop, t) =>
-          TypeAnnot::Op1(primop, solver.resolve_type(t)?),
-        | &InstTyped::Op2(_, _, _, op, t) =>
-          TypeAnnot::Op2(op, solver.resolve_type(t)?),
-        | &InstTyped::Pop(_, t) =>
-          TypeAnnot::Value(solver.resolve_type(t)?),
-        | &InstTyped::ConstBool(_, t) =>
-          TypeAnnot::Value(solver.resolve_type(t)?),
-        | &InstTyped::ConstI64(_, t) =>
-          TypeAnnot::Value(solver.resolve_type(t)?),
-        | &InstTyped::Const(_, t) =>
-          TypeAnnot::Value(solver.resolve_type(t)?),
-        | _ =>
-          TypeAnnot::Nil,
-        };
-      Ok(annot)
-    })?;
+  let typed =
+    list::try_map(&code, |inst|
+      inst.try_map_type(|&t| solver.resolve_type(t)))?;
 
-  Ok(annot)
+  Ok(typed)
 }
 
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
@@ -154,6 +149,34 @@ fn resolve_op2(op: Op2) -> PrimOp2 {
   }
 }
 
+fn local_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
+  match &code[index] {
+  | &InstTyped::DefLocal(_, t) =>
+    t,
+  | _ =>
+    unreachable!()
+  }
+}
+
+fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
+  match &code[index] {
+  | &InstTyped::Pop(_, t)
+  | &InstTyped::Const(_, t)
+  | &InstTyped::ConstBool(_, t)
+  | &InstTyped::ConstI64(_, t)
+  | &InstTyped::GetLocal(_, t)
+  | &InstTyped::GetField(_, _, t)
+  | &InstTyped::GetIndex(_, _, t)
+  | &InstTyped::Cmp(_, _, _, _, t)
+  | &InstTyped::Not(_, t)
+  | &InstTyped::Op1(_, _, _, t)
+  | &InstTyped::Op2(_, _, _, _, t) =>
+    t,
+  | _ =>
+    unreachable!()
+  }
+}
+
 #[derive(Debug)]
 pub enum TypeError {
   Error
@@ -162,54 +185,35 @@ pub enum TypeError {
 #[derive(Clone, Copy, Debug)]
 struct TypeId(usize);
 
-enum InstType {
-  Label(Box<[TypeId]>, Box<[TypeId]>),
-  Local(TypeId),
-  Nil,
-  PrimOp1(PrimOp1, TypeId),
-  PrimOp2(PrimOp2, TypeId),
-  Value(TypeId),
-}
-
 type Index = usize;
 type Label = usize;
 type Local = usize;
 type Value = usize;
 
-enum InstTyped {
-  Label(Box<[TypeId]>, Box<[TypeId]>),
-  Pop(Index, TypeId),
-  Put(Index, Value, TypeId),
-  Const(Symbol, TypeId),
-  ConstBool(bool, TypeId),
-  ConstI64(i64, TypeId),
-  DefLocal(Value, TypeId),
-  GetLocal(Local, TypeId),
+pub enum InstTyped<T> {
+  Label(Box<[T]>, Box<[T]>),
+  Pop(Index, T),
+  Put(Index, Value),
+  Const(Symbol, T),
+  ConstBool(bool, T),
+  ConstI64(i64, T),
+  DefLocal(Value, T),
+  GetLocal(Local, T),
   SetLocal(Local, Value),
-  GetField(Value, Symbol, TypeId),
+  GetField(Value, Symbol, T),
   SetField(Value, Symbol, Value),
-  GetIndex(Value, Value, TypeId),
+  GetIndex(Value, Value, T),
   SetIndex(Value, Value, Value),
-  Cmp(Cmp, Value, Value, PrimOp2, TypeId),
-  Not(Value, TypeId),
-  Op1(Op1, Value, PrimOp1, TypeId),
-  Op2(Op2, Value, Value, PrimOp2, TypeId),
+  Cmp(Cmp, Value, Value, PrimOp2, T),
+  Not(Value, T),
+  Op1(Op1, Value, PrimOp1, T),
+  Op2(Op2, Value, Value, PrimOp2, T),
   Jump(Label),
   Cond(Value, Label, Label),
   Call(Value, Label),
   TailCall(Value),
   Ret,
   Fail,
-}
-
-#[derive(Debug)]
-pub enum TypeAnnot {
-  Label(Box<[Type]>, Box<[Type]>),
-  Local(Type),
-  Nil,
-  Op1(PrimOp1, Type),
-  Op2(PrimOp2, Type),
-  Value(Type),
 }
 
 enum TypeState {
@@ -404,16 +408,65 @@ impl Solver {
   }
 }
 
-impl std::fmt::Display for TypeAnnot {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    match self {
-    | Self::Label(t, u) => write!(f, " : {:?} {:?}", t, u),
-    | Self::Local(t) => write!(f, " : Local {:?}", t),
-    | Self::Nil => Ok(()),
-    | Self::Op1(op, t) => write!(f, " : {} {:?}", op, t),
-    | Self::Op2(op, t) => write!(f, " : {} {:?}", op, t),
-    | Self::Value(t) => write!(f, " : {:?}", t),
-    }
+impl<T> InstTyped<T> {
+  fn try_map_type<U, E>(&self, f: impl Fn(&T) -> Result<U, E>) -> Result<InstTyped<U>, E> {
+    let inst =
+      match self {
+      | &InstTyped::Label(ref a, ref b) =>
+        InstTyped::Label(list::try_map(a, &f)?, list::try_map(b, &f)?),
+      | &InstTyped::Pop(i, ref t) => InstTyped::Pop(i, f(t)?),
+      | &InstTyped::Put(i, x) => InstTyped::Put(i, x),
+      | &InstTyped::Const(x, ref t) => InstTyped::Const(x, f(t)?),
+      | &InstTyped::ConstBool(x, ref t) => InstTyped::ConstBool(x, f(t)?),
+      | &InstTyped::ConstI64(x, ref t) => InstTyped::ConstI64(x, f(t)?),
+      | &InstTyped::DefLocal(v, ref t) => InstTyped::DefLocal(v, f(t)?),
+      | &InstTyped::GetLocal(v, ref t) => InstTyped::GetLocal(v, f(t)?),
+      | &InstTyped::SetLocal(v, x) => InstTyped::SetLocal(v, x),
+      | &InstTyped::GetField(x, s, ref t) => InstTyped::GetField(x, s, f(t)?),
+      | &InstTyped::SetField(x, s, y) => InstTyped::SetField(x, s, y),
+      | &InstTyped::GetIndex(x, y, ref t) => InstTyped::GetIndex(x, y, f(t)?),
+      | &InstTyped::SetIndex(x, y, z) => InstTyped::SetIndex(x, y, z),
+      | &InstTyped::Cmp(op, x, y, primop, ref t) => InstTyped::Cmp(op, x, y, primop, f(t)?),
+      | &InstTyped::Not(x, ref t) => InstTyped::Not(x, f(t)?),
+      | &InstTyped::Op1(op, x, primop, ref t) => InstTyped::Op1(op, x, primop, f(t)?),
+      | &InstTyped::Op2(op, x, y, primop, ref t) => InstTyped::Op2(op, x, y, primop, f(t)?),
+      | &InstTyped::Jump(a) => InstTyped::Jump(a),
+      | &InstTyped::Cond(x, a, b) => InstTyped::Cond(x, a, b),
+      | &InstTyped::Call(x, a) => InstTyped::Call(x, a),
+      | &InstTyped::TailCall(x) => InstTyped::TailCall(x),
+      | &InstTyped::Ret => InstTyped::Ret,
+      | &InstTyped::Fail => InstTyped::Fail,
+      };
+    Ok(inst)
   }
 }
 
+impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self {
+    | Self::Label(a, b) => write!(f, "LABEL {:?} {:?}", a, b),
+    | Self::Pop(i, t) => write!(f, "= POP {} : {}", i, t),
+    | Self::Put(i, x) => write!(f, "PUT {} %{}", i, x),
+    | Self::Const(s, t) => write!(f, "= CONST {} : {}", s, t),
+    | Self::ConstBool(p, t) => write!(f, "= CONST-BOOL {} : {}", p, t),
+    | Self::ConstI64(n, t) => write!(f, "= CONST-I64 {} : {}", n, t),
+    | Self::DefLocal(x, t) => write!(f, "= DEF-LOCAL %{} : Local {}", x, t),
+    | Self::GetLocal(v, t) => write!(f, "= [ %{} ] : {}", v, t),
+    | Self::SetLocal(v, x) => write!(f, "[ %{} ] <- %{}", v, x),
+    | Self::GetField(x, s, t) => write!(f, "= %{} [ .{} ] : {}", x, s, t),
+    | Self::SetField(x, s, y) => write!(f, "%{} [ .{} ] <- %{}", x, s, y),
+    | Self::GetIndex(x, y, t) => write!(f, "= %{} [ %{} ] : {}", x, y, t),
+    | Self::SetIndex(x, y, z) => write!(f, "%{} [ %{} ] <- %{}", x, y, z),
+    | Self::Cmp(op, x, y, primop, t) => write!(f, "= CMP %{} {} %{} : {} {}", x, op, y, primop, t),
+    | Self::Not(x, t) => write!(f, "= NOT %{} : {}", x, t),
+    | Self::Op1(op, x, primop, t) => write!(f, "= OP1 {} %{} : {} {}", op, x, primop, t),
+    | Self::Op2(op, x, y, primop, t) => write!(f, "= OP2 %{} {} %{} : {} {}", x, op, y, primop, t),
+    | Self::Jump(a) => write!(f, "JUMP ==> %{}", a),
+    | Self::Cond(x, a, b) => write!(f, "COND %{} ==> %{} %{}", x, a, b),
+    | Self::Call(x, a) => write!(f, "CALL %{} ==> %{}", x, a),
+    | Self::TailCall(x) => write!(f, "TAIL-CALL %{}", x),
+    | Self::Ret => write!(f, "RET"),
+    | Self::Fail => write!(f, "==> FAIL"),
+    }
+  }
+}

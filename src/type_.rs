@@ -50,3 +50,10 @@ impl std::fmt::Display for TypeAtom {
     f.write_str(self.as_str())
   }
 }
+
+impl std::fmt::Display for Type {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    write!(f, "{:?}", self)
+  }
+}
+

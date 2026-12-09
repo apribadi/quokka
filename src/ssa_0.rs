@@ -149,7 +149,7 @@ impl std::fmt::Display for Inst {
 }
 
 impl Inst {
-  pub fn remap<F: Fn(usize) -> usize>(&self, f: F) -> Self {
+  pub fn remap(&self, f: impl Fn(usize) -> usize) -> Self {
     match self {
     | &Self::Label(m, n) => Self::Label(m, n),
     | &Self::Pop(_) => *self,

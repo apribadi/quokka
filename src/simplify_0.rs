@@ -45,15 +45,17 @@ pub fn simplify(module: Module) -> Module {
     seen_.sort();
     for &i in seen_.iter() {
       if ! g.prev.contains_key(&i) {
+        let block = o_code.len();
         let mut i = i;
         let mut has_prev = false;
         loop {
           let has_next = g.next.contains_key(&i);
+          let Inst::Label(_, n) = code[i] else { unreachable!() };
           if has_next {
-            let Inst::Label(_, n) = code[i] else {
-              unreachable!()
-            };
             out.extend((0 .. n).map(|_| usize::MAX));
+          } else if has_prev {
+            let &mut Inst::Label(_, ref mut out_count) = &mut o_code[block] else { unreachable!() };
+            *out_count = n;
           }
           for (j, &inst) in iter_block_insts(&code, i) {
             match inst {
