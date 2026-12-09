@@ -101,7 +101,40 @@ pub fn typecheck(module: &Module)
       | &InstTyped::SetLocal(v, x) => {
         solver.unify(local_type(&code, v), value_type(&code, x));
       }
-      | &InstTyped::Cmp(_, _, _, primop, t) => {
+      | &InstTyped::GetField(x, s, t) => {
+        let _ = x;
+        let _ = s;
+        let _ = t;
+      }
+      | &InstTyped::SetField(x, s, y) => {
+        let _ = x;
+        let _ = s;
+        let _ = y;
+      }
+      | &InstTyped::GetIndex(x, y, t) => {
+        solver.unify_array(value_type(&code, x), t);
+        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
+      }
+      | &InstTyped::SetIndex(x, y, z) => {
+        solver.unify_array(value_type(&code, x), value_type(&code, z));
+        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
+      }
+      | &InstTyped::Cmp(_, x, y, primop, t) => {
+        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
+        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
+        solver.unify_atom(t, TypeAtom::Bool);
+      }
+      | &InstTyped::Not(x, t) => {
+        solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
+        solver.unify_atom(t, TypeAtom::Bool);
+      }
+      | &InstTyped::Op1(_, x, primop, t) => {
+        solver.unify_atom(value_type(&code, x), primop.arg_type());
+        solver.unify_atom(t, primop.out_type());
+      }
+      | &InstTyped::Op2(_, x, y, primop, t) => {
+        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
+        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
         solver.unify_atom(t, primop.out_type());
       }
       | _ => {
@@ -292,7 +325,6 @@ impl Solver {
     self.todo.push((t, u));
   }
 
-  /*
   fn unify_array(&mut self, s: TypeId, a: TypeId) {
     match &mut self.find[s.0] {
     | state @ &mut TypeState::Fresh => {
@@ -306,7 +338,6 @@ impl Solver {
     }
     }
   }
-  */
 
   fn unify_atom(&mut self, s: TypeId, t: TypeAtom) {
     match &mut self.find[s.0] {

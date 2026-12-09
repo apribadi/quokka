@@ -21,7 +21,7 @@ fn test_projection() {
       %3 = CONST-I64 3 : Atom(I64)
       %4 = CONST-I64 1 : Atom(I64)
       %5 = %1 [ .a ] : Var(999)
-      %6 = %5 [ .b ] : Var(999)
+      %6 = %5 [ .b ] : Array(Var(999))
       %7 = %6 [ %4 ] : Var(999)
       %8 = %7 [ .c-c-c ] : Var(999)
       %9 PUT 0 %2

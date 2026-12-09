@@ -31,10 +31,10 @@ fn test_loop() {
       %10 PUT 0 %9
       %11 RET
       === fun qux ===
-      %12 LABEL [] [Var(999)]
+      %12 LABEL [] [Atom(I64)]
       %13 = CONST-I64 1 : Atom(I64)
       %14 = CONST-I64 2 : Atom(I64)
-      %15 = OP2 %13 + %14 : add.i64 Var(999)
+      %15 = OP2 %13 + %14 : add.i64 Atom(I64)
       %16 PUT 0 %15
       %17 RET
   "#]].assert_eq(out.drain(..).as_ref());

@@ -50,10 +50,10 @@ fn test_if() {
       %22 = CONST-I64 4 : Atom(I64)
       %23 PUT 0 %22
       %24 JUMP ==> %25
-      %25 LABEL [Var(999)] [Var(999)]
-      %26 = POP 0 : Var(999)
+      %25 LABEL [Atom(I64)] [Atom(I64)]
+      %26 = POP 0 : Atom(I64)
       %27 = CONST-I64 5 : Atom(I64)
-      %28 = OP2 %26 + %27 : add.i64 Var(999)
+      %28 = OP2 %26 + %27 : add.i64 Atom(I64)
       %29 PUT 0 %28
       %30 RET
   "#]].assert_eq(out.drain(..).as_ref());
