@@ -55,7 +55,7 @@ pub(crate) mod list {
   }
 }
 
-pub(crate) fn format_comma_list<T: std::fmt::Display>(
+fn format_comma_list<T: std::fmt::Display>(
     f: &mut std::fmt::Formatter<'_>,
     x: impl IntoIterator<Item = T>
   ) -> std::fmt::Result
@@ -69,3 +69,15 @@ pub(crate) fn format_comma_list<T: std::fmt::Display>(
   }
   Ok(())
 }
+
+pub(crate) struct CommaSeparatedList<T>(pub T);
+
+impl<T> std::fmt::Display for CommaSeparatedList<T>
+where
+  T: Copy + IntoIterator<Item: std::fmt::Display>
+{
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    format_comma_list(f, self.0)
+  }
+}
+

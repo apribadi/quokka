@@ -60,11 +60,8 @@ impl std::fmt::Display for Type {
       write!(f, "Array[{}]", a),
     | &Type::Atom(t) =>
       write!(f, "{}", t),
-    | &Type::Fun(ref a, ref b) => {
-      write!(f, "fun (")?;
-      format_comma_list(f, a)?;
-      write!(f, ") -> {}", b)
-    }
+    | &Type::Fun(ref a, ref b) =>
+      write!(f, "fun ({}) -> {}", CommaSeparatedList(a), b),
     | &Type::Var(n) =>
       write!(f, "'{}", n),
     }
@@ -74,11 +71,8 @@ impl std::fmt::Display for Type {
 impl std::fmt::Display for TypeTuple {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     match self {
-    | &TypeTuple::Tuple(ref t) => {
-      write!(f, "(")?;
-      format_comma_list(f, t)?;
-      write!(f, ")")
-    }
+    | &TypeTuple::Tuple(ref t) =>
+      write!(f, "({})", CommaSeparatedList(t)),
     | &TypeTuple::Var(n) =>
       write!(f, "'{}", n),
     }
