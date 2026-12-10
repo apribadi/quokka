@@ -13,7 +13,7 @@ fn test_dead_code() {
     }
 
     fun one() { 1 }
-  ",
+    ",
   );
 
   expect![[r#"

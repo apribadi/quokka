@@ -19,7 +19,7 @@ fn test_fib_loop() {
         n = n - 1
       }
     }
-  ",
+    ",
   );
 
   expect![[r#"
@@ -75,7 +75,7 @@ fn test_fib_while() {
       }
       b
     }
-  ",
+    ",
   );
 
   expect![[r#"
@@ -130,7 +130,7 @@ fn test_fib_tailcall() {
     fun fib(n) {
       aux(1, 0, n)
     }
-  ",
+    ",
   );
 
   expect![[r#"
@@ -174,7 +174,6 @@ fn test_fib_call() {
   test(
     &mut out,
     "
-    ; TODO elif
     fun fib(n) {
       if (n == 0) {
         0
@@ -184,7 +183,7 @@ fn test_fib_call() {
         fib(n - 1) + fib(n - 2)
       }
     }
-  ",
+    ",
   );
 
   expect![[r#"
