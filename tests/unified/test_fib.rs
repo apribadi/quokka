@@ -209,14 +209,14 @@ fn test_fib_call() {
       %17 LABEL [] [i64]
       %18 = CONST-I64 1 : i64
       %19 = OP2 %1 - %18 : sub.i64 i64
-      %20 = CONST fib : '999
+      %20 = CONST fib : fun (i64) -> (i64)
       %21 PUT 0 %19
       %22 CALL %20 ==> %23
       %23 LABEL [i64] [i64]
       %24 = POP 0 : i64
       %25 = CONST-I64 2 : i64
       %26 = OP2 %1 - %25 : sub.i64 i64
-      %27 = CONST fib : '999
+      %27 = CONST fib : fun (i64) -> (i64)
       %28 PUT 0 %26
       %29 CALL %27 ==> %30
       %30 LABEL [i64] [i64]

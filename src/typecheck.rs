@@ -30,9 +30,9 @@ pub fn typecheck(module: &Module)
           list::init(m, |_| solver.fresh()),
           list::init(n, |_| solver.fresh())),
       | &Inst::ConstBool(x) =>
-        InstTyped::ConstBool(x, solver.instantiate_atom(TypeAtom::Bool)),
+        InstTyped::ConstBool(x, solver.construct_atom(TypeAtom::Bool)),
       | &Inst::ConstI64(x) =>
-        InstTyped::ConstI64(x, solver.instantiate_atom(TypeAtom::I64)),
+        InstTyped::ConstI64(x, solver.construct_atom(TypeAtom::I64)),
       | &Inst::Cmp(op, x, y) =>
         InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.fresh()),
       | &Inst::Op1(op, x) =>
@@ -159,8 +159,8 @@ pub fn typecheck(module: &Module)
         }
       }
       | &InstTyped::Call(f, a) => {
-        let _ = f;
-        let _ = a;
+        let y = solver.construct_tuple(label_type(&code, a));
+        solver.unify_fun(value_type(&code, f), block_outs, y);
       }
       | &InstTyped::TailCall(f) => {
         solver.unify_fun(value_type(&code, f), block_outs, ret);
@@ -316,12 +316,16 @@ impl Solver {
     TypeId(self.find.push(TypeState::Fresh))
   }
 
-  fn instantiate_array(&mut self, a: TypeId) -> TypeId {
+  fn construct_array(&mut self, a: TypeId) -> TypeId {
     TypeId(self.find.push(TypeState::Array(a)))
   }
 
-  fn instantiate_atom(&mut self, t: TypeAtom) -> TypeId {
+  fn construct_atom(&mut self, t: TypeAtom) -> TypeId {
     TypeId(self.find.push(TypeState::Atom(t)))
+  }
+
+  fn construct_tuple<'a>(&mut self, t: impl IntoIterator<Item = &'a TypeId>) -> TypeId {
+    TypeId(self.find.push(TypeState::Tuple(t.into_iter().copied().collect())))
   }
 
   fn instantiate(&mut self, t: &TypeScheme) -> TypeId {
@@ -333,10 +337,10 @@ impl Solver {
     match t {
     | &Type::Array(ref a) => {
       let a = self.instantiate_type(bound, a);
-      self.instantiate_array(a)
+      self.construct_array(a)
     }
     | &Type::Atom(t) => {
-      self.instantiate_atom(t)
+      self.construct_atom(t)
     }
     | &Type::Fun(ref a, ref b) => {
       let a = list::map(a, |u| self.instantiate_type(bound, u));
