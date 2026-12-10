@@ -79,10 +79,10 @@ fn test_short_circuit_tail() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999), Var(999), Var(999)] []
+      %0 LABEL [Var(999), Var(999), Fun([], Var(999))] []
       %1 = POP 0 : '999
       %2 = POP 1 : '999
-      %3 = POP 2 : '999
+      %3 = POP 2 : fun () -> '999
       %4 CALL %1 ==> %5
       %5 LABEL [Atom(Bool)] []
       %6 = POP 0 : bool

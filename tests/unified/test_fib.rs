@@ -149,7 +149,7 @@ fn test_fib_tailcall() {
       %11 = OP2 %1 + %2 : add.i64 i64
       %12 = CONST-I64 1 : i64
       %13 = OP2 %3 - %12 : sub.i64 i64
-      %14 = CONST aux : '999
+      %14 = CONST aux : fun (i64, i64, i64) -> '999
       %15 PUT 0 %2
       %16 PUT 1 %11
       %17 PUT 2 %13
@@ -159,7 +159,7 @@ fn test_fib_tailcall() {
       %20 = POP 0 : '999
       %21 = CONST-I64 1 : i64
       %22 = CONST-I64 0 : i64
-      %23 = CONST aux : '999
+      %23 = CONST aux : fun (i64, i64, '999) -> '999
       %24 PUT 0 %21
       %25 PUT 1 %22
       %26 PUT 2 %20

@@ -76,10 +76,11 @@ pub fn typecheck(module: &Module)
       }
     );
 
-  let mut block_args: &[TypeId] = &[];
-  let mut block_outs: &[TypeId] = &[];
-
   for f in module.funs.iter() {
+    let mut block_args: &[TypeId] = &[];
+    let mut block_outs: &[TypeId] = &[];
+    let ret = solver.fresh();
+
     for inst in f.pos .. f.pos + f.len {
       match &code[inst] {
       | &InstTyped::Label(ref a, ref b) => {
@@ -162,7 +163,7 @@ pub fn typecheck(module: &Module)
         let _ = a;
       }
       | &InstTyped::TailCall(f) => {
-        let _ = f;
+        solver.unify_fun(value_type(&code, f), block_outs, ret);
       }
       | &InstTyped::Ret => {
       }
@@ -383,6 +384,29 @@ impl Solver {
       *state = TypeState::Atom(t);
     }
     | &mut TypeState::Atom(u) if t == u => {
+    }
+    | state => {
+      *state = TypeState::Error;
+    }
+    }
+  }
+
+  fn unify_fun<'a>(
+      &mut self,
+      s: TypeId,
+      a: impl IntoIterator<IntoIter: ExactSizeIterator<Item = &'a TypeId>>,
+      b: TypeId
+  ) {
+    let a = a.into_iter();
+    match &mut self.find[s.0] {
+    | state @ &mut TypeState::Fresh => {
+      *state = TypeState::Fun(list::map(a, |&u| u), b);
+    }
+    | &mut TypeState::Fun(ref c, d) if a.len() == c.len() => {
+      for (&u, &v) in zip(a, c) {
+        self.todo.push((u, v));
+      }
+      self.todo.push((b, d));
     }
     | state => {
       *state = TypeState::Error;

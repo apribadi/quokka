@@ -41,14 +41,14 @@ fn test_apply() {
 
   expect![[r#"
       === fun app1 ===
-      %0 LABEL [Var(999), Var(999)] [Var(999)]
-      %1 = POP 0 : '999
+      %0 LABEL [Fun([Var(999)], Var(999)), Var(999)] [Var(999)]
+      %1 = POP 0 : fun ('999) -> '999
       %2 = POP 1 : '999
       %3 PUT 0 %2
       %4 TAIL-CALL %1
       === fun app2 ===
-      %5 LABEL [Var(999), Var(999), Var(999)] [Var(999), Var(999)]
-      %6 = POP 0 : '999
+      %5 LABEL [Fun([Var(999), Var(999)], Var(999)), Var(999), Var(999)] [Var(999), Var(999)]
+      %6 = POP 0 : fun ('999, '999) -> '999
       %7 = POP 1 : '999
       %8 = POP 2 : '999
       %9 PUT 0 %7
@@ -70,7 +70,7 @@ fn test_apply() {
       %22 LABEL [Var(999)] [Var(999), Var(999)]
       %23 = POP 0 : '999
       %24 = CONST id : '999
-      %25 = CONST app1 : '999
+      %25 = CONST app1 : fun ('999, '999) -> '999
       %26 PUT 0 %24
       %27 PUT 1 %23
       %28 TAIL-CALL %25
@@ -79,7 +79,7 @@ fn test_apply() {
       %30 = POP 0 : '999
       %31 = POP 1 : '999
       %32 = CONST flip : '999
-      %33 = CONST app2 : '999
+      %33 = CONST app2 : fun ('999, '999, '999) -> '999
       %34 PUT 0 %32
       %35 PUT 1 %30
       %36 PUT 2 %31
@@ -89,7 +89,7 @@ fn test_apply() {
       %39 = POP 0 : '999
       %40 = CONST app1 : '999
       %41 = CONST id : '999
-      %42 = CONST app2 : '999
+      %42 = CONST app2 : fun ('999, '999, '999) -> '999
       %43 PUT 0 %40
       %44 PUT 1 %41
       %45 PUT 2 %39

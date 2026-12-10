@@ -39,8 +39,12 @@ pub(crate) mod list {
     (0 .. n).map(f).collect()
   }
 
-  pub(crate) fn map<T, U>(x: &[T], f: impl FnMut(&T) -> U) -> Box<[U]> {
-    x.iter().map(f).collect()
+  pub(crate) fn map<'a, T: 'a, U>(
+      x: impl IntoIterator<Item = &'a T>,
+      f: impl FnMut(&T) -> U
+    ) -> Box<[U]>
+  {
+    x.into_iter().map(f).collect()
   }
 
   pub(crate) fn try_map<T, U, E>(x: &[T], f: impl FnMut(&T) -> Result<U, E>) -> Result<Box<[U]>, E> {
