@@ -25,10 +25,10 @@ fn test_if() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999), Var(999), Var(999)] []
-      %1 = POP 0 : Var(999)
-      %2 = POP 1 : Var(999)
-      %3 = POP 2 : Var(999)
+      %0 LABEL [Atom(Bool), Atom(Bool), Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
+      %2 = POP 1 : Atom(Bool)
+      %3 = POP 2 : Atom(Bool)
       %4 COND %1 ==> %9 %5
       %5 LABEL [] [Atom(I64)]
       %6 = CONST-I64 1 : Atom(I64)
@@ -78,10 +78,10 @@ fn test_if_short_circuit_and() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999), Var(999), Var(999)] []
-      %1 = POP 0 : Var(999)
-      %2 = POP 1 : Var(999)
-      %3 = POP 2 : Var(999)
+      %0 LABEL [Atom(Bool), Atom(Bool), Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
+      %2 = POP 1 : Atom(Bool)
+      %3 = POP 2 : Atom(Bool)
       %4 COND %1 ==> %13 %5
       %5 LABEL [] []
       %6 COND %2 ==> %13 %7
@@ -117,10 +117,10 @@ fn test_if_short_circuit_or() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999), Var(999), Var(999)] []
-      %1 = POP 0 : Var(999)
-      %2 = POP 1 : Var(999)
-      %3 = POP 2 : Var(999)
+      %0 LABEL [Atom(Bool), Atom(Bool), Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
+      %2 = POP 1 : Atom(Bool)
+      %3 = POP 2 : Atom(Bool)
       %4 COND %1 ==> %5 %9
       %5 LABEL [] []
       %6 COND %2 ==> %7 %9
@@ -198,8 +198,8 @@ fn test_if_not() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999)] []
-      %1 = POP 0 : Var(999)
+      %0 LABEL [Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
       %2 COND %1 ==> %3 %7
       %3 LABEL [] [Atom(I64)]
       %4 = CONST-I64 1 : Atom(I64)
@@ -255,9 +255,9 @@ fn test_if_simplify() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999), Var(999)] []
-      %1 = POP 0 : Var(999)
-      %2 = POP 1 : Var(999)
+      %0 LABEL [Atom(Bool), Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
+      %2 = POP 1 : Atom(Bool)
       %3 COND %1 ==> %4 %6
       %4 LABEL [] []
       %5 COND %2 ==> %10 %6
@@ -270,8 +270,8 @@ fn test_if_simplify() {
       %12 PUT 0 %11
       %13 RET
       === fun bar ===
-      %14 LABEL [Var(999)] []
-      %15 = POP 0 : Var(999)
+      %14 LABEL [Atom(Bool)] []
+      %15 = POP 0 : Atom(Bool)
       %16 COND %15 ==> %21 %17
       %17 LABEL [] [Atom(I64)]
       %18 = CONST-I64 1 : Atom(I64)
@@ -282,8 +282,8 @@ fn test_if_simplify() {
       %23 PUT 0 %22
       %24 RET
       === fun baz ===
-      %25 LABEL [Var(999)] []
-      %26 = POP 0 : Var(999)
+      %25 LABEL [Atom(Bool)] []
+      %26 = POP 0 : Atom(Bool)
       %27 COND %26 ==> %32 %28
       %28 LABEL [] [Atom(I64)]
       %29 = CONST-I64 1 : Atom(I64)

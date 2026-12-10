@@ -92,6 +92,14 @@ pub fn typecheck(module: &Module)
       | &InstTyped::Put(i, x) => {
         solver.unify(block_outs[i], value_type(&code, x));
       }
+      | &InstTyped::Const(x, t) => {
+        let _ = x;
+        let _ = t;
+      }
+      | &InstTyped::ConstBool(_, _) => {
+      }
+      | &InstTyped::ConstI64(_, _) => {
+      }
       | &InstTyped::DefLocal(x, t) => {
         solver.unify(value_type(&code, x), t);
       }
@@ -137,7 +145,28 @@ pub fn typecheck(module: &Module)
         solver.unify_atom(value_type(&code, y), primop.arg_type().1);
         solver.unify_atom(t, primop.out_type());
       }
-      | _ => {
+      | &InstTyped::Jump(a) => {
+        for (&t, &u) in zip(block_outs, label_type(&code, a)) {
+          solver.unify(t, u);
+        }
+      }
+      | &InstTyped::Cond(x, a, b) => {
+        solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
+        for (&t, (&u, &v)) in zip(block_outs, zip(label_type(&code, a), label_type(&code, b))) {
+          solver.unify(t, u);
+          solver.unify(t, v);
+        }
+      }
+      | &InstTyped::Call(f, a) => {
+        let _ = f;
+        let _ = a;
+      }
+      | &InstTyped::TailCall(f) => {
+        let _ = f;
+      }
+      | &InstTyped::Ret => {
+      }
+      | &InstTyped::Fail => {
       }
       }
     }
@@ -204,6 +233,15 @@ fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
   | &InstTyped::Not(_, t)
   | &InstTyped::Op1(_, _, _, t)
   | &InstTyped::Op2(_, _, _, _, t) =>
+    t,
+  | _ =>
+    unreachable!()
+  }
+}
+
+fn label_type(code: &[InstTyped<TypeId>], index: usize) -> &[TypeId] {
+  match &code[index] {
+  | &InstTyped::Label(ref t, _) =>
     t,
   | _ =>
     unreachable!()

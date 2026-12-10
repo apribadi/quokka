@@ -18,8 +18,8 @@ fn test_dead_code() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999)] []
-      %1 = POP 0 : Var(999)
+      %0 LABEL [Atom(Bool)] []
+      %1 = POP 0 : Atom(Bool)
       %2 COND %1 ==> %7 %3
       %3 LABEL [] [Atom(I64)]
       %4 = CONST-I64 1 : Atom(I64)
