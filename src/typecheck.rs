@@ -166,6 +166,7 @@ pub fn typecheck(module: &Module)
         solver.unify_fun(value_type(&code, f), block_outs, ret);
       }
       | &InstTyped::Ret => {
+        solver.unify_tuple(ret, block_outs);
       }
       | &InstTyped::Fail => {
       }
@@ -400,7 +401,7 @@ impl Solver {
     let a = a.into_iter();
     match &mut self.find[s.0] {
     | state @ &mut TypeState::Fresh => {
-      *state = TypeState::Fun(list::map(a, |&u| u), b);
+      *state = TypeState::Fun(a.copied().collect(), b);
     }
     | &mut TypeState::Fun(ref c, d) if a.len() == c.len() => {
       for (&u, &v) in zip(a, c) {
@@ -414,10 +415,11 @@ impl Solver {
     }
   }
 
-  /*
-  fn unify_tuple<'a, T>(&mut self, s: TypeId, t: T)
-  where
-    T: IntoIterator<IntoIter: ExactSizeIterator<Item = &'a TypeId>>
+  fn unify_tuple<'a>(
+      &mut self,
+      s: TypeId,
+      t: impl IntoIterator<IntoIter: ExactSizeIterator<Item = &'a TypeId>>
+    )
   {
     let t = t.into_iter();
     match &mut self.find[s.0] {
@@ -434,7 +436,6 @@ impl Solver {
     }
     }
   }
-  */
 
   fn propagate(&mut self) {
     while let Some((t, u)) = self.todo.pop() {
@@ -537,7 +538,7 @@ impl<T> InstTyped<T> {
 impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     match self {
-    | Self::Label(a, b) => write!(f, "LABEL {:?} {:?}", a, b),
+    | Self::Label(a, b) => write!(f, "LABEL [{}] [{}]", CommaSeparatedList(a), CommaSeparatedList(b)),
     | Self::Pop(i, t) => write!(f, "= POP {} : {}", i, t),
     | Self::Put(i, x) => write!(f, "PUT {} %{}", i, x),
     | Self::Const(s, t) => write!(f, "= CONST {} : {}", s, t),

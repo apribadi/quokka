@@ -15,7 +15,7 @@ fn test_projection() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL [Var(999)] [Atom(I64), Atom(I64)]
+      %0 LABEL ['999] [i64, i64]
       %1 = POP 0 : '999
       %2 = CONST-I64 2 : i64
       %3 = CONST-I64 3 : i64

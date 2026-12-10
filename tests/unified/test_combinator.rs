@@ -15,7 +15,7 @@ fn test_id() {
 
   expect![[r#"
       === fun id ===
-      %0 LABEL [Var(999)] [Var(999)]
+      %0 LABEL ['999] ['999]
       %1 = POP 0 : '999
       %2 PUT 0 %1
       %3 RET
@@ -41,13 +41,13 @@ fn test_apply() {
 
   expect![[r#"
       === fun app1 ===
-      %0 LABEL [Fun([Var(999)], Var(999)), Var(999)] [Var(999)]
+      %0 LABEL [fun ('999) -> '999, '999] ['999]
       %1 = POP 0 : fun ('999) -> '999
       %2 = POP 1 : '999
       %3 PUT 0 %2
       %4 TAIL-CALL %1
       === fun app2 ===
-      %5 LABEL [Fun([Var(999), Var(999)], Var(999)), Var(999), Var(999)] [Var(999), Var(999)]
+      %5 LABEL [fun ('999, '999) -> '999, '999, '999] ['999, '999]
       %6 = POP 0 : fun ('999, '999) -> '999
       %7 = POP 1 : '999
       %8 = POP 2 : '999
@@ -55,19 +55,19 @@ fn test_apply() {
       %10 PUT 1 %8
       %11 TAIL-CALL %6
       === fun id ===
-      %12 LABEL [Var(999)] [Var(999)]
+      %12 LABEL ['999] ['999]
       %13 = POP 0 : '999
       %14 PUT 0 %13
       %15 RET
       === fun flip ===
-      %16 LABEL [Var(999), Var(999)] [Var(999), Var(999)]
+      %16 LABEL ['999, '999] ['999, '999]
       %17 = POP 0 : '999
       %18 = POP 1 : '999
       %19 PUT 0 %18
       %20 PUT 1 %17
       %21 RET
       === fun foo ===
-      %22 LABEL [Var(999)] [Var(999), Var(999)]
+      %22 LABEL ['999] ['999, '999]
       %23 = POP 0 : '999
       %24 = CONST id : '999
       %25 = CONST app1 : fun ('999, '999) -> '999
@@ -75,7 +75,7 @@ fn test_apply() {
       %27 PUT 1 %23
       %28 TAIL-CALL %25
       === fun bar ===
-      %29 LABEL [Var(999), Var(999)] [Var(999), Var(999), Var(999)]
+      %29 LABEL ['999, '999] ['999, '999, '999]
       %30 = POP 0 : '999
       %31 = POP 1 : '999
       %32 = CONST flip : '999
@@ -85,7 +85,7 @@ fn test_apply() {
       %36 PUT 2 %31
       %37 TAIL-CALL %33
       === fun baz ===
-      %38 LABEL [Var(999)] [Var(999), Var(999), Var(999)]
+      %38 LABEL ['999] ['999, '999, '999]
       %39 = POP 0 : '999
       %40 = CONST app1 : '999
       %41 = CONST id : '999

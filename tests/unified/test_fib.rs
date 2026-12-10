@@ -24,7 +24,7 @@ fn test_fib_loop() {
 
   expect![[r#"
       === fun fib ===
-      %0 LABEL [Atom(I64)] []
+      %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 1 : i64
       %3 = DEF-LOCAL %2 : Local i64
@@ -37,7 +37,7 @@ fn test_fib_loop() {
       %10 = CONST-I64 0 : i64
       %11 = CMP %9 == %10 : cmpeq.i64 bool
       %12 COND %11 ==> %17 %13
-      %13 LABEL [] [Atom(I64)]
+      %13 LABEL [] [i64]
       %14 = [ %5 ] : i64
       %15 PUT 0 %14
       %16 RET
@@ -80,7 +80,7 @@ fn test_fib_while() {
 
   expect![[r#"
       === fun fib ===
-      %0 LABEL [Atom(I64)] []
+      %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 1 : i64
       %3 = DEF-LOCAL %2 : Local i64
@@ -105,7 +105,7 @@ fn test_fib_while() {
       %22 = OP2 %20 - %21 : sub.i64 i64
       %23 [ %6 ] <- %22
       %24 JUMP ==> %8
-      %25 LABEL [] [Atom(I64)]
+      %25 LABEL [] [i64]
       %26 = [ %5 ] : i64
       %27 PUT 0 %26
       %28 RET
@@ -135,27 +135,27 @@ fn test_fib_tailcall() {
 
   expect![[r#"
       === fun aux ===
-      %0 LABEL [Atom(I64), Atom(I64), Atom(I64)] []
+      %0 LABEL [i64, i64, i64] []
       %1 = POP 0 : i64
       %2 = POP 1 : i64
       %3 = POP 2 : i64
       %4 = CONST-I64 0 : i64
       %5 = CMP %3 == %4 : cmpeq.i64 bool
       %6 COND %5 ==> %10 %7
-      %7 LABEL [] [Atom(I64)]
+      %7 LABEL [] [i64]
       %8 PUT 0 %2
       %9 RET
-      %10 LABEL [] [Atom(I64), Atom(I64), Atom(I64)]
+      %10 LABEL [] [i64, i64, i64]
       %11 = OP2 %1 + %2 : add.i64 i64
       %12 = CONST-I64 1 : i64
       %13 = OP2 %3 - %12 : sub.i64 i64
-      %14 = CONST aux : fun (i64, i64, i64) -> '999
+      %14 = CONST aux : fun (i64, i64, i64) -> (i64)
       %15 PUT 0 %2
       %16 PUT 1 %11
       %17 PUT 2 %13
       %18 TAIL-CALL %14
       === fun fib ===
-      %19 LABEL [Var(999)] [Atom(I64), Atom(I64), Var(999)]
+      %19 LABEL ['999] [i64, i64, '999]
       %20 = POP 0 : '999
       %21 = CONST-I64 1 : i64
       %22 = CONST-I64 0 : i64
@@ -189,12 +189,12 @@ fn test_fib_call() {
 
   expect![[r#"
       === fun fib ===
-      %0 LABEL [Atom(I64)] []
+      %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 0 : i64
       %3 = CMP %1 == %2 : cmpeq.i64 bool
       %4 COND %3 ==> %9 %5
-      %5 LABEL [] [Atom(I64)]
+      %5 LABEL [] [i64]
       %6 = CONST-I64 0 : i64
       %7 PUT 0 %6
       %8 RET
@@ -202,24 +202,24 @@ fn test_fib_call() {
       %10 = CONST-I64 1 : i64
       %11 = CMP %1 == %10 : cmpeq.i64 bool
       %12 COND %11 ==> %17 %13
-      %13 LABEL [] [Atom(I64)]
+      %13 LABEL [] [i64]
       %14 = CONST-I64 1 : i64
       %15 PUT 0 %14
       %16 RET
-      %17 LABEL [] [Atom(I64)]
+      %17 LABEL [] [i64]
       %18 = CONST-I64 1 : i64
       %19 = OP2 %1 - %18 : sub.i64 i64
       %20 = CONST fib : '999
       %21 PUT 0 %19
       %22 CALL %20 ==> %23
-      %23 LABEL [Atom(I64)] [Atom(I64)]
+      %23 LABEL [i64] [i64]
       %24 = POP 0 : i64
       %25 = CONST-I64 2 : i64
       %26 = OP2 %1 - %25 : sub.i64 i64
       %27 = CONST fib : '999
       %28 PUT 0 %26
       %29 CALL %27 ==> %30
-      %30 LABEL [Atom(I64)] [Atom(I64)]
+      %30 LABEL [i64] [i64]
       %31 = POP 0 : i64
       %32 = OP2 %24 + %31 : add.i64 i64
       %33 PUT 0 %32
