@@ -14,7 +14,7 @@ fn test_short_circuit_and() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool, bool) -> (bool)
       %0 LABEL [bool, bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -46,7 +46,7 @@ fn test_short_circuit_or() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool, bool) -> (bool)
       %0 LABEL [bool, bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -78,11 +78,11 @@ fn test_short_circuit_tail() {
   );
 
   expect![[r#"
-      === fun foo ===
-      %0 LABEL [fun () -> (bool), fun () -> (bool), fun () -> (bool)] []
-      %1 = POP 0 : fun () -> (bool)
-      %2 = POP 1 : fun () -> (bool)
-      %3 = POP 2 : fun () -> (bool)
+      ; foo : fun(fun() -> (bool), fun() -> (bool), fun() -> (bool)) -> (bool)
+      %0 LABEL [fun() -> (bool), fun() -> (bool), fun() -> (bool)] []
+      %1 = POP 0 : fun() -> (bool)
+      %2 = POP 1 : fun() -> (bool)
+      %3 = POP 2 : fun() -> (bool)
       %4 CALL %1 ==> %5
       %5 LABEL [bool] []
       %6 = POP 0 : bool

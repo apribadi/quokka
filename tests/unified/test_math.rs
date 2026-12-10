@@ -14,7 +14,7 @@ fn test_math_ops() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(i64, i64) -> (i64)
       %0 LABEL [i64, i64] [i64]
       %1 = POP 0 : i64
       %2 = POP 1 : i64

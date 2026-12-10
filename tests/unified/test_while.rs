@@ -12,7 +12,7 @@ fn test_while() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : ∀ '0 . fun() -> '0
       %0 LABEL [] []
       %1 JUMP ==> %2
       %2 LABEL [] []

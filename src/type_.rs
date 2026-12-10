@@ -61,7 +61,7 @@ impl std::fmt::Display for Type {
     | &Type::Atom(t) =>
       write!(f, "{}", t),
     | &Type::Fun(ref a, ref b) =>
-      write!(f, "fun ({}) -> {}", CommaSeparatedList(a), b),
+      write!(f, "fun({}) -> {}", CommaSeparatedList(a), b),
     | &Type::Var(n) =>
       write!(f, "'{}", n),
     }
@@ -79,3 +79,14 @@ impl std::fmt::Display for TypeTuple {
   }
 }
 
+impl std::fmt::Display for TypeScheme {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    if self.0 == 0 {
+      write!(f, "{}", self.1)
+    } else {
+      write!(f, "∀")?;
+      for i in 0 .. self.0 { write!(f, " '{}", i)?; }
+      write!(f, " . {}", self.1)
+    }
+  }
+}

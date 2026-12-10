@@ -74,7 +74,9 @@ fn format_comma_list<T: std::fmt::Display>(
   Ok(())
 }
 
-pub(crate) struct CommaSeparatedList<T>(pub T);
+pub(crate) struct CommaSeparatedList<T>(pub T)
+where
+  T: Copy + IntoIterator<Item: std::fmt::Display>;
 
 impl<T> std::fmt::Display for CommaSeparatedList<T>
 where

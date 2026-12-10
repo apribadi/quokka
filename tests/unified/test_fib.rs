@@ -23,7 +23,7 @@ fn test_fib_loop() {
   );
 
   expect![[r#"
-      === fun fib ===
+      ; fib : fun(i64) -> (i64)
       %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 1 : i64
@@ -79,7 +79,7 @@ fn test_fib_while() {
   );
 
   expect![[r#"
-      === fun fib ===
+      ; fib : fun(i64) -> (i64)
       %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 1 : i64
@@ -134,7 +134,7 @@ fn test_fib_tailcall() {
   );
 
   expect![[r#"
-      === fun aux ===
+      ; aux : fun(i64, i64, i64) -> (i64)
       %0 LABEL [i64, i64, i64] []
       %1 = POP 0 : i64
       %2 = POP 1 : i64
@@ -149,17 +149,17 @@ fn test_fib_tailcall() {
       %11 = OP2 %1 + %2 : add.i64 i64
       %12 = CONST-I64 1 : i64
       %13 = OP2 %3 - %12 : sub.i64 i64
-      %14 = CONST aux : fun (i64, i64, i64) -> (i64)
+      %14 = CONST aux : fun(i64, i64, i64) -> (i64)
       %15 PUT 0 %2
       %16 PUT 1 %11
       %17 PUT 2 %13
       %18 TAIL-CALL %14
-      === fun fib ===
+      ; fib : fun(i64) -> (i64)
       %19 LABEL [i64] [i64, i64, i64]
       %20 = POP 0 : i64
       %21 = CONST-I64 1 : i64
       %22 = CONST-I64 0 : i64
-      %23 = CONST aux : fun (i64, i64, i64) -> (i64)
+      %23 = CONST aux : fun(i64, i64, i64) -> (i64)
       %24 PUT 0 %21
       %25 PUT 1 %22
       %26 PUT 2 %20
@@ -188,7 +188,7 @@ fn test_fib_call() {
   );
 
   expect![[r#"
-      === fun fib ===
+      ; fib : fun(i64) -> (i64)
       %0 LABEL [i64] []
       %1 = POP 0 : i64
       %2 = CONST-I64 0 : i64
@@ -209,14 +209,14 @@ fn test_fib_call() {
       %17 LABEL [] [i64]
       %18 = CONST-I64 1 : i64
       %19 = OP2 %1 - %18 : sub.i64 i64
-      %20 = CONST fib : fun (i64) -> (i64)
+      %20 = CONST fib : fun(i64) -> (i64)
       %21 PUT 0 %19
       %22 CALL %20 ==> %23
       %23 LABEL [i64] [i64]
       %24 = POP 0 : i64
       %25 = CONST-I64 2 : i64
       %26 = OP2 %1 - %25 : sub.i64 i64
-      %27 = CONST fib : fun (i64) -> (i64)
+      %27 = CONST fib : fun(i64) -> (i64)
       %28 PUT 0 %26
       %29 CALL %27 ==> %30
       %30 LABEL [i64] [i64]

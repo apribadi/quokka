@@ -24,7 +24,7 @@ fn test_if() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool, bool) -> (i64)
       %0 LABEL [bool, bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -77,7 +77,7 @@ fn test_if_short_circuit_and() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool, bool) -> (i64)
       %0 LABEL [bool, bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -116,7 +116,7 @@ fn test_if_short_circuit_or() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool, bool) -> (i64)
       %0 LABEL [bool, bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -166,12 +166,12 @@ fn test_if_const() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun() -> (i64)
       %0 LABEL [] [i64]
       %1 = CONST-I64 1 : i64
       %2 PUT 0 %1
       %3 RET
-      === fun bar ===
+      ; bar : fun() -> (i64)
       %4 LABEL [] [i64]
       %5 = CONST-I64 3 : i64
       %6 PUT 0 %5
@@ -197,7 +197,7 @@ fn test_if_not() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool) -> (i64)
       %0 LABEL [bool] []
       %1 = POP 0 : bool
       %2 COND %1 ==> %3 %7
@@ -254,7 +254,7 @@ fn test_if_simplify() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool, bool) -> (i64)
       %0 LABEL [bool, bool] []
       %1 = POP 0 : bool
       %2 = POP 1 : bool
@@ -269,7 +269,7 @@ fn test_if_simplify() {
       %11 = CONST-I64 2 : i64
       %12 PUT 0 %11
       %13 RET
-      === fun bar ===
+      ; bar : fun(bool) -> (i64)
       %14 LABEL [bool] []
       %15 = POP 0 : bool
       %16 COND %15 ==> %21 %17
@@ -281,7 +281,7 @@ fn test_if_simplify() {
       %22 = CONST-I64 2 : i64
       %23 PUT 0 %22
       %24 RET
-      === fun baz ===
+      ; baz : fun(bool) -> (i64)
       %25 LABEL [bool] []
       %26 = POP 0 : bool
       %27 COND %26 ==> %32 %28
@@ -293,7 +293,7 @@ fn test_if_simplify() {
       %33 = CONST-I64 2 : i64
       %34 PUT 0 %33
       %35 RET
-      === fun qux ===
+      ; qux : ∀ '0 . fun('0) -> (i64)
       %36 LABEL ['0] [i64]
       %37 = POP 0 : '0
       %38 = CONST-I64 2 : i64

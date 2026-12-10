@@ -17,7 +17,7 @@ fn test_dead_code() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun(bool) -> (i64)
       %0 LABEL [bool] []
       %1 = POP 0 : bool
       %2 COND %1 ==> %7 %3
@@ -29,7 +29,7 @@ fn test_dead_code() {
       %8 = CONST-I64 2 : i64
       %9 PUT 0 %8
       %10 RET
-      === fun one ===
+      ; one : fun() -> (i64)
       %11 LABEL [] [i64]
       %12 = CONST-I64 1 : i64
       %13 PUT 0 %12

@@ -5,29 +5,13 @@ pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   let module = quokka::parser::parse(source.as_bytes());
   let module = quokka::compile_0::compile(&module);
   let module = quokka::simplify_0::simplify(module);
-  let typing = quokka::typecheck::typecheck(&module);
-  dump(out, &module, &typing);
-}
 
-fn dump(
-    out: &mut impl std::fmt::Write,
-    module: &quokka::ssa_0::Module,
-    typing:
-      &Result<
-        Box<[quokka::typecheck::InstTyped<quokka::type_::Type>]>,
-        quokka::typecheck::TypeError
-      >,
-  )
-{
-  if let Ok(typing) = typing {
+  if let Ok((globals, insts)) = quokka::typecheck::typecheck(&module) {
     for f in module.funs.iter() {
-      if let Some(s) = f.name {
-        write!(out, "=== fun {} ===\n", s);
+      if let Some(name) = f.name {
+        write!(out, "; {} : {}\n", name, globals[&name]);
         for i in f.pos .. f.pos + f.len {
-          // let inst = module.code[i];
-          // write!(out, "%{} {}{}\n", i, inst, &typing[i]);
-          // w
-          write!(out, "%{} {}\n", i, &typing[i]);
+          write!(out, "%{} {}\n", i, &insts[i]);
         }
       }
     }

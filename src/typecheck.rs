@@ -16,7 +16,7 @@ use crate::type_::TypeTuple;
 use crate::unionfind::UnionFind;
 
 pub fn typecheck(module: &Module)
-  -> Result<Box<[InstTyped<Type>]>, TypeError>
+  -> Result<(HashMap<Symbol, TypeScheme>, Box<[InstTyped<Type>]>), TypeError>
 {
   let mut global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
@@ -195,11 +195,11 @@ pub fn typecheck(module: &Module)
     letrec_environment.clear();
   }
 
-  let typed =
+  let code =
     list::try_map(&code, |inst|
       inst.try_map_type(|&t| solver.resolve_type(t)))?;
 
-  Ok(typed)
+  Ok((global_environment, code))
 }
 
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
@@ -574,8 +574,7 @@ impl Solver {
     | &TypeState::Var(i) =>
       Ok(Type::Var(i)),
     | _ =>
-      Ok(Type::Var(999)),
-      // return Err(TypeError::Error),
+      Err(TypeError::Error),
     }
   }
 

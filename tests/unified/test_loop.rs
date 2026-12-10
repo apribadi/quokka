@@ -15,22 +15,22 @@ fn test_loop() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : fun() -> (i64)
       %0 LABEL [] [i64]
       %1 = CONST-I64 1 : i64
       %2 PUT 0 %1
       %3 RET
-      === fun bar ===
+      ; bar : ∀ '0 . fun() -> '0
       %4 LABEL [] []
       %5 JUMP ==> %6
       %6 LABEL [] []
       %7 JUMP ==> %6
-      === fun baz ===
+      ; baz : fun() -> (i64)
       %8 LABEL [] [i64]
       %9 = CONST-I64 1 : i64
       %10 PUT 0 %9
       %11 RET
-      === fun qux ===
+      ; qux : fun() -> (i64)
       %12 LABEL [] [i64]
       %13 = CONST-I64 1 : i64
       %14 = CONST-I64 2 : i64
@@ -63,7 +63,7 @@ fn test_loop_nest() {
   );
 
   expect![[r#"
-      === fun foo ===
+      ; foo : ∀ '0 . fun('0) -> ('0)
       %0 LABEL ['0] ['0]
       %1 = POP 0 : '0
       %2 PUT 0 %1
