@@ -15,8 +15,8 @@ fn test_id() {
 
   expect![[r#"
       === fun id ===
-      %0 LABEL ['999] ['999]
-      %1 = POP 0 : '999
+      %0 LABEL ['0] ['0]
+      %1 = POP 0 : '0
       %2 PUT 0 %1
       %3 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -41,55 +41,55 @@ fn test_apply() {
 
   expect![[r#"
       === fun app1 ===
-      %0 LABEL [fun ('999) -> '999, '999] ['999]
-      %1 = POP 0 : fun ('999) -> '999
-      %2 = POP 1 : '999
+      %0 LABEL [fun ('0) -> '1, '0] ['0]
+      %1 = POP 0 : fun ('0) -> '1
+      %2 = POP 1 : '0
       %3 PUT 0 %2
       %4 TAIL-CALL %1
       === fun app2 ===
-      %5 LABEL [fun ('999, '999) -> '999, '999, '999] ['999, '999]
-      %6 = POP 0 : fun ('999, '999) -> '999
-      %7 = POP 1 : '999
-      %8 = POP 2 : '999
+      %5 LABEL [fun ('0, '1) -> '2, '0, '1] ['0, '1]
+      %6 = POP 0 : fun ('0, '1) -> '2
+      %7 = POP 1 : '0
+      %8 = POP 2 : '1
       %9 PUT 0 %7
       %10 PUT 1 %8
       %11 TAIL-CALL %6
       === fun id ===
-      %12 LABEL ['999] ['999]
-      %13 = POP 0 : '999
+      %12 LABEL ['0] ['0]
+      %13 = POP 0 : '0
       %14 PUT 0 %13
       %15 RET
       === fun flip ===
-      %16 LABEL ['999, '999] ['999, '999]
-      %17 = POP 0 : '999
-      %18 = POP 1 : '999
+      %16 LABEL ['0, '1] ['1, '0]
+      %17 = POP 0 : '0
+      %18 = POP 1 : '1
       %19 PUT 0 %18
       %20 PUT 1 %17
       %21 RET
       === fun foo ===
-      %22 LABEL ['999] ['999, '999]
-      %23 = POP 0 : '999
-      %24 = CONST id : '999
-      %25 = CONST app1 : fun ('999, '999) -> '999
+      %22 LABEL ['0] [fun ('0) -> ('0), '0]
+      %23 = POP 0 : '0
+      %24 = CONST id : fun ('0) -> ('0)
+      %25 = CONST app1 : fun (fun ('0) -> ('0), '0) -> ('0)
       %26 PUT 0 %24
       %27 PUT 1 %23
       %28 TAIL-CALL %25
       === fun bar ===
-      %29 LABEL ['999, '999] ['999, '999, '999]
-      %30 = POP 0 : '999
-      %31 = POP 1 : '999
-      %32 = CONST flip : '999
-      %33 = CONST app2 : fun ('999, '999, '999) -> '999
+      %29 LABEL ['0, '1] [fun ('0, '1) -> ('1, '0), '0, '1]
+      %30 = POP 0 : '0
+      %31 = POP 1 : '1
+      %32 = CONST flip : fun ('0, '1) -> ('1, '0)
+      %33 = CONST app2 : fun (fun ('0, '1) -> ('1, '0), '0, '1) -> ('1, '0)
       %34 PUT 0 %32
       %35 PUT 1 %30
       %36 PUT 2 %31
       %37 TAIL-CALL %33
       === fun baz ===
-      %38 LABEL ['999] ['999, '999, '999]
-      %39 = POP 0 : '999
-      %40 = CONST app1 : '999
-      %41 = CONST id : '999
-      %42 = CONST app2 : fun ('999, '999, '999) -> '999
+      %38 LABEL ['0] [fun (fun ('0) -> ('0), '0) -> ('0), fun ('0) -> ('0), '0]
+      %39 = POP 0 : '0
+      %40 = CONST app1 : fun (fun ('0) -> ('0), '0) -> ('0)
+      %41 = CONST id : fun ('0) -> ('0)
+      %42 = CONST app2 : fun (fun (fun ('0) -> ('0), '0) -> ('0), fun ('0) -> ('0), '0) -> ('0)
       %43 PUT 0 %40
       %44 PUT 1 %41
       %45 PUT 2 %39

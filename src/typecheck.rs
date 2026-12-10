@@ -1,4 +1,4 @@
-#![allow(unused)]
+// #![allow(unused)]
 
 use crate::prelude::*;
 use crate::ssa_0::Cmp;
@@ -22,7 +22,7 @@ pub fn typecheck(module: &Module)
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
   let mut solver = Solver::new();
 
-  let mut code =
+  let code =
     list::map(&module.code, |inst|
       match inst {
       | &Inst::Label(m, n) =>
@@ -80,6 +80,10 @@ pub fn typecheck(module: &Module)
     let mut block_args: &[TypeId] = &[];
     let mut block_outs: &[TypeId] = &[];
     let ret = solver.fresh();
+    let fun = solver.construct_fun(label_type(&code, f.pos), ret);
+    if let Some(name) = f.name {
+      let _ = letrec_environment.insert(name, fun);
+    }
 
     for inst in f.pos .. f.pos + f.len {
       match &code[inst] {
@@ -93,9 +97,16 @@ pub fn typecheck(module: &Module)
       | &InstTyped::Put(i, x) => {
         solver.unify(block_outs[i], value_type(&code, x));
       }
-      | &InstTyped::Const(x, t) => {
-        let _ = x;
-        let _ = t;
+      | &InstTyped::Const(s, t) => {
+        if let Some(&u) = letrec_environment.get(&s) {
+          solver.unify(t, u);
+        } else if let Some(u) = global_environment.get(&s) {
+          let u = solver.instantiate(u);
+          solver.unify(t, u);
+        } else {
+          // unbound variable
+          // return Err(TypeError::Error);
+        }
       }
       | &InstTyped::ConstBool(_, _) => {
       }
@@ -111,11 +122,13 @@ pub fn typecheck(module: &Module)
         solver.unify(local_type(&code, v), value_type(&code, x));
       }
       | &InstTyped::GetField(x, s, t) => {
+        // TODO:
         let _ = x;
         let _ = s;
         let _ = t;
       }
       | &InstTyped::SetField(x, s, y) => {
+        // TODO:
         let _ = x;
         let _ = s;
         let _ = y;
@@ -174,6 +187,12 @@ pub fn typecheck(module: &Module)
     }
 
     solver.propagate();
+
+    for (&s, &t) in &letrec_environment {
+      let _ = global_environment.insert(s, solver.generalize(t)?);
+    }
+
+    letrec_environment.clear();
   }
 
   let typed =
@@ -324,6 +343,15 @@ impl Solver {
     TypeId(self.find.push(TypeState::Atom(t)))
   }
 
+  fn construct_fun<'a>(
+      &mut self,
+      a: impl IntoIterator<Item = &'a TypeId>,
+      b: TypeId
+    ) -> TypeId
+  {
+    TypeId(self.find.push(TypeState::Fun(a.into_iter().copied().collect(), b)))
+  }
+
   fn construct_tuple<'a>(&mut self, t: impl IntoIterator<Item = &'a TypeId>) -> TypeId {
     TypeId(self.find.push(TypeState::Tuple(t.into_iter().copied().collect())))
   }
@@ -472,37 +500,94 @@ impl Solver {
     }
   }
 
+  fn generalize(&mut self, t: TypeId) -> Result<TypeScheme, TypeError> {
+    // TODO: generalize each strongly connected component together
+
+    // TODO: to handle recursive types, replace TypeState with a black-hole when
+    // we reach it, and restore the old state after traversing descendant types
+
+    let mut count = 0;
+    let t = self.generalize_type(&mut count, t)?;
+    Ok(TypeScheme(count, t))
+  }
+
+  fn generalize_type(&mut self, count: &mut usize, t: TypeId) -> Result<Type, TypeError> {
+    match &mut self.find[t.0] {
+    | state @ &mut TypeState::Fresh => {
+      let n = *count;
+      *count += 1;
+      *state = TypeState::Var(n);
+      Ok(Type::Var(n))
+    }
+    | &mut TypeState::Array(a) =>
+      Ok(Type::Array(Box::new(self.generalize_type(count, a)?))),
+    | &mut TypeState::Atom(t) =>
+      Ok(Type::Atom(t)),
+    | &mut TypeState::Fun(ref a, b) => {
+      let a = a.clone(); // ???
+      let a = list::try_map(a, |u| self.generalize_type(count, u))?;
+      let b = self.generalize_tuple(count, b)?;
+      Ok(Type::Fun(a, b))
+    }
+    | &mut TypeState::Var(n) =>
+      Ok(Type::Var(n)),
+    | &mut TypeState::Tuple(..)
+    | &mut TypeState::Error =>
+      Err(TypeError::Error),
+    }
+  }
+
+  fn generalize_tuple(&mut self, count: &mut usize, t: TypeId) -> Result<TypeTuple, TypeError> {
+    match &mut self.find[t.0] {
+    | state @ &mut TypeState::Fresh => {
+      let n = *count;
+      *count += 1;
+      *state = TypeState::Var(n);
+      Ok(TypeTuple::Var(n))
+    }
+    | &mut TypeState::Tuple(ref t) => {
+      let t = t.clone(); // ???
+      Ok(TypeTuple::Tuple(list::try_map(t, |u| self.generalize_type(count, u))?))
+    }
+    | &mut TypeState::Var(n) =>
+      Ok(TypeTuple::Var(n)),
+    | &mut TypeState::Array(..)
+    | &mut TypeState::Atom(..)
+    | &mut TypeState::Fun(..)
+    | &mut TypeState::Error =>
+      Err(TypeError::Error),
+    }
+  }
+
   fn resolve_type(&self, t: TypeId) -> Result<Type, TypeError> {
     // TODO: handle recursive types
-    let t =
-      match &self.find[t.0] {
-      | &TypeState::Array(a) =>
-        Type::Array(Box::new(self.resolve_type(a)?)),
-      | &TypeState::Atom(t) =>
-        Type::Atom(t),
-      | &TypeState::Fun(ref a, b) =>
-        Type::Fun(list::try_map(&a, |&u| self.resolve_type(u))?, self.resolve_type_tuple(b)?),
-      | &TypeState::Var(i) =>
-        Type::Var(i),
-      | _ =>
-        Type::Var(999)
-        // return Err(TypeError::Error),
-      };
-    Ok(t)
+    match &self.find[t.0] {
+    | &TypeState::Array(a) =>
+      Ok(Type::Array(Box::new(self.resolve_type(a)?))),
+    | &TypeState::Atom(t) =>
+      Ok(Type::Atom(t)),
+    | &TypeState::Fun(ref a, b) => {
+      let a = list::try_map(a, |&u| self.resolve_type(u))?;
+      let b = self.resolve_type_tuple(b)?;
+      Ok(Type::Fun(a, b))
+    }
+    | &TypeState::Var(i) =>
+      Ok(Type::Var(i)),
+    | _ =>
+      Ok(Type::Var(999)),
+      // return Err(TypeError::Error),
+    }
   }
 
   fn resolve_type_tuple(&self, t: TypeId) -> Result<TypeTuple, TypeError> {
-    let t =
-      match &self.find[t.0] {
-      | &TypeState::Tuple(ref t) =>
-        TypeTuple::Tuple(list::try_map(&t, |&u| self.resolve_type(u))?),
-      | &TypeState::Var(i) =>
-        TypeTuple::Var(i),
-      | _ =>
-        TypeTuple::Var(999)
-        // return Err(TypeError::Error),
-      };
-    Ok(t)
+    match &self.find[t.0] {
+    | &TypeState::Tuple(ref t) =>
+      Ok(TypeTuple::Tuple(list::try_map(t, |&u| self.resolve_type(u))?)),
+    | &TypeState::Var(i) =>
+      Ok(TypeTuple::Var(i)),
+    | _ =>
+      Err(TypeError::Error),
+    }
   }
 }
 

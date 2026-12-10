@@ -39,15 +39,19 @@ pub(crate) mod list {
     (0 .. n).map(f).collect()
   }
 
-  pub(crate) fn map<'a, T: 'a, U>(
-      x: impl IntoIterator<Item = &'a T>,
-      f: impl FnMut(&T) -> U
+  pub(crate) fn map<T, U>(
+      x: impl IntoIterator<Item = T>,
+      f: impl FnMut(T) -> U
     ) -> Box<[U]>
   {
     x.into_iter().map(f).collect()
   }
 
-  pub(crate) fn try_map<T, U, E>(x: &[T], f: impl FnMut(&T) -> Result<U, E>) -> Result<Box<[U]>, E> {
+  pub(crate) fn try_map<T, U, E>(
+      x: impl IntoIterator<Item = T>,
+      f: impl FnMut(T) -> Result<U, E>
+    ) -> Result<Box<[U]>, E>
+  {
     let mut y = Vec::new();
     let mut f = f;
     for t in x { y.push(f(t)?); }

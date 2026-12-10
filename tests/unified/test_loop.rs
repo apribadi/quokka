@@ -64,8 +64,8 @@ fn test_loop_nest() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL ['999] ['999]
-      %1 = POP 0 : '999
+      %0 LABEL ['0] ['0]
+      %1 = POP 0 : '0
       %2 PUT 0 %1
       %3 RET
   "#]].assert_eq(out.drain(..).as_ref());

@@ -155,11 +155,11 @@ fn test_fib_tailcall() {
       %17 PUT 2 %13
       %18 TAIL-CALL %14
       === fun fib ===
-      %19 LABEL ['999] [i64, i64, '999]
-      %20 = POP 0 : '999
+      %19 LABEL [i64] [i64, i64, i64]
+      %20 = POP 0 : i64
       %21 = CONST-I64 1 : i64
       %22 = CONST-I64 0 : i64
-      %23 = CONST aux : fun (i64, i64, '999) -> '999
+      %23 = CONST aux : fun (i64, i64, i64) -> (i64)
       %24 PUT 0 %21
       %25 PUT 1 %22
       %26 PUT 2 %20

@@ -294,8 +294,8 @@ fn test_if_simplify() {
       %34 PUT 0 %33
       %35 RET
       === fun qux ===
-      %36 LABEL ['999] [i64]
-      %37 = POP 0 : '999
+      %36 LABEL ['0] [i64]
+      %37 = POP 0 : '0
       %38 = CONST-I64 2 : i64
       %39 PUT 0 %38
       %40 RET

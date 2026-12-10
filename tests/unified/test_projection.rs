@@ -15,15 +15,15 @@ fn test_projection() {
 
   expect![[r#"
       === fun foo ===
-      %0 LABEL ['999] [i64, i64]
-      %1 = POP 0 : '999
+      %0 LABEL ['0] [i64, i64]
+      %1 = POP 0 : '0
       %2 = CONST-I64 2 : i64
       %3 = CONST-I64 3 : i64
       %4 = CONST-I64 1 : i64
       %5 = %1 [ .a ] : '999
       %6 = %5 [ .b ] : Array['999]
       %7 = %6 [ %4 ] : '999
-      %8 = %7 [ .c-c-c ] : fun (i64, i64) -> '999
+      %8 = %7 [ .c-c-c ] : fun (i64, i64) -> '1
       %9 PUT 0 %2
       %10 PUT 1 %3
       %11 TAIL-CALL %8
