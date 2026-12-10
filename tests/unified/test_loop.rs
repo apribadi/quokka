@@ -17,7 +17,7 @@ fn test_loop() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [] [Atom(I64)]
-      %1 = CONST-I64 1 : Atom(I64)
+      %1 = CONST-I64 1 : i64
       %2 PUT 0 %1
       %3 RET
       === fun bar ===
@@ -27,14 +27,14 @@ fn test_loop() {
       %7 JUMP ==> %6
       === fun baz ===
       %8 LABEL [] [Atom(I64)]
-      %9 = CONST-I64 1 : Atom(I64)
+      %9 = CONST-I64 1 : i64
       %10 PUT 0 %9
       %11 RET
       === fun qux ===
       %12 LABEL [] [Atom(I64)]
-      %13 = CONST-I64 1 : Atom(I64)
-      %14 = CONST-I64 2 : Atom(I64)
-      %15 = OP2 %13 + %14 : add.i64 Atom(I64)
+      %13 = CONST-I64 1 : i64
+      %14 = CONST-I64 2 : i64
+      %15 = OP2 %13 + %14 : add.i64 i64
       %16 PUT 0 %15
       %17 RET
   "#]].assert_eq(out.drain(..).as_ref());
@@ -65,7 +65,7 @@ fn test_loop_nest() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Var(999)] [Var(999)]
-      %1 = POP 0 : Var(999)
+      %1 = POP 0 : '999
       %2 PUT 0 %1
       %3 RET
   "#]].assert_eq(out.drain(..).as_ref());

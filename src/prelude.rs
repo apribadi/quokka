@@ -50,3 +50,18 @@ pub(crate) mod list {
     Ok(y.into_boxed_slice())
   }
 }
+
+pub(crate) fn format_comma_list<T: std::fmt::Display>(
+    f: &mut std::fmt::Formatter<'_>,
+    x: impl IntoIterator<Item = T>
+  ) -> std::fmt::Result
+{
+  let mut x = x.into_iter();
+  if let Some(y) = x.next() {
+    write!(f, "{}", y)?;
+    for y in x {
+      write!(f, ", {}", y)?;
+    }
+  }
+  Ok(())
+}

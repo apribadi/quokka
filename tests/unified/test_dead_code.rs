@@ -19,19 +19,19 @@ fn test_dead_code() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Atom(Bool)] []
-      %1 = POP 0 : Atom(Bool)
+      %1 = POP 0 : bool
       %2 COND %1 ==> %7 %3
       %3 LABEL [] [Atom(I64)]
-      %4 = CONST-I64 1 : Atom(I64)
+      %4 = CONST-I64 1 : i64
       %5 PUT 0 %4
       %6 RET
       %7 LABEL [] [Atom(I64)]
-      %8 = CONST-I64 2 : Atom(I64)
+      %8 = CONST-I64 2 : i64
       %9 PUT 0 %8
       %10 RET
       === fun one ===
       %11 LABEL [] [Atom(I64)]
-      %12 = CONST-I64 1 : Atom(I64)
+      %12 = CONST-I64 1 : i64
       %13 PUT 0 %12
       %14 RET
   "#]].assert_eq(out.drain(..).as_ref());

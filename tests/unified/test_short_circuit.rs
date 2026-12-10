@@ -16,14 +16,14 @@ fn test_short_circuit_and() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Atom(Bool), Atom(Bool), Var(999)] []
-      %1 = POP 0 : Atom(Bool)
-      %2 = POP 1 : Atom(Bool)
-      %3 = POP 2 : Var(999)
+      %1 = POP 0 : bool
+      %2 = POP 1 : bool
+      %3 = POP 2 : '999
       %4 COND %1 ==> %7 %5
       %5 LABEL [] []
       %6 COND %2 ==> %7 %11
       %7 LABEL [] [Atom(Bool)]
-      %8 = CONST-BOOL false : Atom(Bool)
+      %8 = CONST-BOOL false : bool
       %9 PUT 0 %8
       %10 RET
       %11 LABEL [] [Var(999)]
@@ -48,14 +48,14 @@ fn test_short_circuit_or() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Atom(Bool), Atom(Bool), Var(999)] []
-      %1 = POP 0 : Atom(Bool)
-      %2 = POP 1 : Atom(Bool)
-      %3 = POP 2 : Var(999)
+      %1 = POP 0 : bool
+      %2 = POP 1 : bool
+      %3 = POP 2 : '999
       %4 COND %1 ==> %5 %7
       %5 LABEL [] []
       %6 COND %2 ==> %11 %7
       %7 LABEL [] [Atom(Bool)]
-      %8 = CONST-BOOL true : Atom(Bool)
+      %8 = CONST-BOOL true : bool
       %9 PUT 0 %8
       %10 RET
       %11 LABEL [] [Var(999)]
@@ -80,20 +80,20 @@ fn test_short_circuit_tail() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Var(999), Var(999), Var(999)] []
-      %1 = POP 0 : Var(999)
-      %2 = POP 1 : Var(999)
-      %3 = POP 2 : Var(999)
+      %1 = POP 0 : '999
+      %2 = POP 1 : '999
+      %3 = POP 2 : '999
       %4 CALL %1 ==> %5
       %5 LABEL [Atom(Bool)] []
-      %6 = POP 0 : Atom(Bool)
+      %6 = POP 0 : bool
       %7 COND %6 ==> %13 %8
       %8 LABEL [] []
       %9 CALL %2 ==> %10
       %10 LABEL [Atom(Bool)] []
-      %11 = POP 0 : Atom(Bool)
+      %11 = POP 0 : bool
       %12 COND %11 ==> %13 %17
       %13 LABEL [] [Atom(Bool)]
-      %14 = CONST-BOOL false : Atom(Bool)
+      %14 = CONST-BOOL false : bool
       %15 PUT 0 %14
       %16 RET
       %17 LABEL [] []

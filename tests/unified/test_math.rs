@@ -16,10 +16,10 @@ fn test_math_ops() {
   expect![[r#"
       === fun foo ===
       %0 LABEL [Atom(I64), Atom(I64)] [Atom(I64)]
-      %1 = POP 0 : Atom(I64)
-      %2 = POP 1 : Atom(I64)
-      %3 = OP1 ^ %1 : bitnot.i64 Atom(I64)
-      %4 = OP2 %3 - %2 : sub.i64 Atom(I64)
+      %1 = POP 0 : i64
+      %2 = POP 1 : i64
+      %3 = OP1 ^ %1 : bitnot.i64 i64
+      %4 = OP2 %3 - %2 : sub.i64 i64
       %5 PUT 0 %4
       %6 RET
   "#]].assert_eq(out.drain(..).as_ref());
