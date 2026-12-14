@@ -25,10 +25,10 @@ fn test_scan() {
 
   // let source = "foo bar 123 αβ 456 ".as_bytes();
 
-  for s in quokka::dfa::scan(source) {
+  quokka::dfa::scan(source, &mut |s| {
     write!(&mut o, "{:?}\n", str::from_utf8(s).unwrap());
     // write!(&mut o, "{:?}\n", s);
-  }
+  });
 
   expect_test::expect![[r#"
       "app1"
