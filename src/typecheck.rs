@@ -248,6 +248,7 @@ fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
   | &InstTyped::Pop(_, t)
   | &InstTyped::Instantiate(_, t)
   | &InstTyped::ConstBool(_, t)
+  | &InstTyped::ConstF64(_, t)
   | &InstTyped::ConstI64(_, t)
   | &InstTyped::GetLocal(_, t)
   | &InstTyped::GetField(_, _, t)
