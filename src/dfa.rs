@@ -1,5 +1,5 @@
 // 0b01 - continue
-// 0b10 - nil
+// 0b10 - skip
 // 0b11 - start
 //
 // emit when
@@ -8,17 +8,16 @@
 //
 // - ((a & 0b01) != 0) && ((b & 0b10) != 0)
 
-pub fn next(
-    u: u64,   // state prev output
-    s: u64,   // state dfa
-    n: usize, // state total chars consumed
+fn next(
+    u: u64,   // curr flags
+    s: u64,   // curr state
+    n: usize, // curr count
     c: u8,    // char
     t: &[(u64, u64); 256]
   ) -> (
     u64,
     u64,
     usize,
-    u64,
     bool,
   )
 {
@@ -29,46 +28,43 @@ pub fn next(
   let b = v & 2;
   let n = n + a as usize;
   let p = (a != 0) & (b != 0);
-  (v, s, n, u, p)
+  (v, s, n, p)
 }
 
-pub fn scan(source: &[u8], f: &mut dyn FnMut(&[u8])) {
+pub fn scan(source: &[u8], f: impl FnMut(&[u8])) {
   let mut f = f;
   let table = &TABLE;
-  let mut flags = 0;
+  let mut flags = 2;
   let mut state = 0;
   let mut count = 0;
-  let mut last = 0;
+  let mut consumed = 0;
+  let mut ccccc = 0u8;
   for (i, &c) in source.iter().enumerate() {
     let x = next(flags, state, count, c, table);
     flags = x.0;
     state = x.1;
     count = x.2;
-    let _ = x.3;
-    if x.4 {
-      f(unsafe { source.get_unchecked(i - (count - last) .. i) });
-      last = count;
+    if x.3 {
+      f(unsafe { source.get_unchecked(i - (count - consumed) .. i) });
+      consumed = count;
     }
+    ccccc = c;
   }
 }
 
-pub fn foo(source: &[u8]) -> usize {
-  let mut n = 0;
-  scan(source, &mut |_| { n += 1; });
-  n
-}
-
 const NUM_STATES: usize = 11;
-const NUM_KINDS: usize = 15;
+const NUM_GROUPS: usize = 14;
 
 const A: u8 = 10;
 const B: u8 = 11;
 const C: u8 = 12;
 const D: u8 = 13;
+/*
 const E: u8 = 14;
 const F: u8 = 15;
+*/
 
-// KIND
+// BYTE GROUP
 //
 // 0 - illegal
 // 1 - space        HT SP
@@ -79,12 +75,11 @@ const F: u8 = 15;
 // 6 - colon        :
 // 7 - plus         +
 // 8 - hyphen       -
-// 9 - operator     ! # $ % & * / < = > ? @ ^ _ | ~
-// A - letter       A ... Z a ... z
-// B - zero         0
-// C - digit        1 2 3 4 5 6 7 8 9
-// D - quote        "
-// E - backslash    \
+// 9 - digit        0 1 2 3 4 5 6 7 8 9
+// A - letter       A Z a z
+// B - symbol       ! # $ % & * / < = > ? @ ^ _ | ~
+// C - quote        "
+// D - backslash    \
 
 // STATE
 //
@@ -105,15 +100,24 @@ const F: u8 = 15;
 // 2 - skip
 // 3 - start
 
-static KIND: [u8; 256] = [
+// KIND
+// 0 - illegal
+// 1 - punctuation / 1 character operator
+// 2 - dots
+// 3 - colon
+// 4 - number
+// 5 - symbol
+// 6 - quote
+
+static GROUP: [u8; 256] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  1, 9, D, 9, 9, 9, 9, 4, 4, 4, 9, 7, 4, 8, 5, 9,
-  B, C, C, C, C, C, C, C, C, C, 6, 3, 9, 9, 9, 9,
-  9, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
-  A, A, A, A, A, A, A, A, A, A, A, 4, E, 4, 9, 9,
+  1, B, C, B, B, B, B, 4, 4, 4, B, 7, 4, 8, 5, B,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 6, 3, B, B, B, B,
+  B, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
+  A, A, A, A, A, A, A, A, A, A, A, 4, D, 4, B, B,
   4, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
-  A, A, A, A, A, A, A, A, A, A, A, 4, 9, 4, 9, 0,
+  A, A, A, A, A, A, A, A, A, A, A, 4, B, 4, B, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -125,7 +129,7 @@ static KIND: [u8; 256] = [
 ];
 
 
-static STEP: [[u8; NUM_STATES]; NUM_KINDS] = [
+static STEP: [[u8; NUM_STATES]; NUM_GROUPS] = [
 // 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A
   [2, 1, 2, 3, 0, 2, 2, 2, 2, 2, 1], // illegal
   [0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 1], // space
@@ -136,31 +140,29 @@ static STEP: [[u8; NUM_STATES]; NUM_KINDS] = [
   [6, 1, 6, 3, 0, 6, 6, 6, 6, 6, 1], // colon
   [7, 1, 7, 3, 0, 7, 7, 9, 8, 9, 1], // plus
   [7, 1, 7, 3, 0, 7, 7, 9, 8, 9, 1], // hyphen
-  [9, 1, 9, 3, 0, 9, 9, 9, 8, 9, 1], // operator
-  [9, 1, 9, 3, 0, 9, 9, 9, 8, 9, 1], // letter
-  [8, 1, 8, 3, 0, 8, 8, 8, 8, 9, 1], // zero
   [8, 1, 8, 3, 0, 8, 8, 8, 8, 9, 1], // digit
+  [9, 1, 9, 3, 0, 9, 9, 9, 8, 9, 1], // letter
+  [9, 1, 9, 3, 0, 9, 9, 9, 8, 9, 1], // symbol
   [1, 0, 1, 3, 0, 1, 1, 1, 1, 1, 1], // quote
   [0, A, 0, 3, 0, 0, 0, 0, 0, 0, 1], // backslash
 ];
 
-static FLAG: [[u8; NUM_STATES]; NUM_KINDS] = [
+static FLAG: [[u8; NUM_STATES]; NUM_GROUPS] = [
 // 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A
-  [3, 1, 1, 2, 2, 3, 3, 3, 3, 3, 1], // illegal
-  [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // space
-  [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // newline
-  [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // semicolon
-  [3, 1, 3, 2, 2, 3, 3, 3, 3, 3, 1], // punctuation
-  [3, 1, 3, 2, 2, 1, 3, 3, 1, 3, 1], // dot
-  [3, 1, 3, 2, 2, 3, 1, 3, 3, 3, 1], // colon
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // plus
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // hyphen
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // operator
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // letter
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // zero
-  [3, 1, 3, 2, 2, 3, 3, 1, 1, 1, 1], // digit
-  [3, 1, 3, 2, 2, 3, 3, 3, 3, 3, 1], // quote
-  [3, 1, 3, 2, 2, 3, 3, 3, 3, 3, 1], // backslash
+  [3, 1, 1, 2, 0, 3, 3, 3, 3, 3, 1], // illegal
+  [2, 1, 2, 2, 0, 2, 2, 2, 2, 2, 1], // space
+  [2, 1, 2, 2, 0, 2, 2, 2, 2, 2, 1], // newline
+  [2, 1, 2, 2, 0, 2, 2, 2, 2, 2, 1], // semicolon
+  [3, 1, 3, 2, 0, 3, 3, 3, 3, 3, 1], // punctuation
+  [3, 1, 3, 2, 0, 1, 3, 3, 1, 3, 1], // dot
+  [3, 1, 3, 2, 0, 3, 1, 3, 3, 3, 1], // colon
+  [3, 1, 3, 2, 0, 3, 3, 1, 1, 1, 1], // plus
+  [3, 1, 3, 2, 0, 3, 3, 1, 1, 1, 1], // hyphen
+  [3, 1, 3, 2, 0, 3, 3, 1, 1, 1, 1], // digit
+  [3, 1, 3, 2, 0, 3, 3, 1, 1, 1, 1], // letter
+  [3, 1, 3, 2, 0, 3, 3, 1, 1, 1, 1], // symbol
+  [3, 1, 3, 2, 0, 3, 3, 3, 3, 3, 1], // quote
+  [3, 1, 3, 2, 0, 3, 3, 3, 3, 3, 1], // backslash
 ];
 
 const fn init(table: &mut [(u64, u64); 256]) {
@@ -170,8 +172,8 @@ const fn init(table: &mut [(u64, u64); 256]) {
     let mut b = 0u64;
     let mut k = 0usize;
     while k < NUM_STATES {
-      a |= ((STEP[KIND[c] as usize][k] * 6) as u64) << (k * 6);
-      b |= (FLAG[KIND[c] as usize][k] as u64) << (k * 6);
+      a |= ((STEP[GROUP[c] as usize][k] * 6) as u64) << (k * 6);
+      b |= (FLAG[GROUP[c] as usize][k] as u64) << (k * 6);
       k += 1;
     }
     table[c] = (a, b);
