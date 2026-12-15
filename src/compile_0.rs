@@ -576,6 +576,10 @@ impl Ctx {
       let y = self.out.emit(Inst::ConstBool(x));
       self.yield_value(y, into)
     }
+    | &Expr::LiteralF64(x) => {
+      let y = self.out.emit(Inst::ConstF64(x));
+      self.yield_value(y, into)
+    }
     | &Expr::LiteralI64(x) => {
       let y = self.out.emit(Inst::ConstI64(x));
       self.yield_value(y, into)

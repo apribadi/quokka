@@ -31,6 +31,8 @@ pub fn typecheck(module: &Module)
           list::init(n, |_| solver.fresh())),
       | &Inst::ConstBool(x) =>
         InstTyped::ConstBool(x, solver.construct_atom(TypeAtom::Bool)),
+      | &Inst::ConstF64(x) =>
+        InstTyped::ConstF64(x, solver.construct_atom(TypeAtom::F64)),
       | &Inst::ConstI64(x) =>
         InstTyped::ConstI64(x, solver.construct_atom(TypeAtom::I64)),
       | &Inst::Cmp(op, x, y) =>
@@ -108,8 +110,8 @@ pub fn typecheck(module: &Module)
           // return Err(TypeError::Error);
         }
       }
-      | &InstTyped::ConstBool(_, _) => {
-      }
+      | &InstTyped::ConstBool(_, _)
+      | &InstTyped::ConstF64(_, _)
       | &InstTyped::ConstI64(_, _) => {
       }
       | &InstTyped::DefLocal(x, t) => {
@@ -288,6 +290,7 @@ pub enum InstTyped<T> {
   Put(Index, Value),
   Const(Symbol, T),
   ConstBool(bool, T),
+  ConstF64(f64, T),
   ConstI64(i64, T),
   DefLocal(Value, T),
   GetLocal(Local, T),
@@ -600,6 +603,7 @@ impl<T> InstTyped<T> {
       | &InstTyped::Put(i, x) => InstTyped::Put(i, x),
       | &InstTyped::Const(x, ref t) => InstTyped::Const(x, f(t)?),
       | &InstTyped::ConstBool(x, ref t) => InstTyped::ConstBool(x, f(t)?),
+      | &InstTyped::ConstF64(x, ref t) => InstTyped::ConstF64(x, f(t)?),
       | &InstTyped::ConstI64(x, ref t) => InstTyped::ConstI64(x, f(t)?),
       | &InstTyped::DefLocal(v, ref t) => InstTyped::DefLocal(v, f(t)?),
       | &InstTyped::GetLocal(v, ref t) => InstTyped::GetLocal(v, f(t)?),
@@ -636,6 +640,8 @@ impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> 
       write!(f, "= CONST {} : {}", s, t),
     | &Self::ConstBool(p, ref t) =>
       write!(f, "= CONST-BOOL {} : {}", p, t),
+    | &Self::ConstF64(n, ref t) =>
+      write!(f, "= CONST-F64 {} : {}", n, t),
     | &Self::ConstI64(n, ref t) =>
       write!(f, "= CONST-I64 {} : {}", n, t),
     | &Self::DefLocal(x, ref t) =>

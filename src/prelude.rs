@@ -10,6 +10,7 @@ pub(crate) use std::iter::zip;
 pub(crate) use std::mem::replace;
 pub(crate) use std::mem::swap;
 pub(crate) use std::num::NonZeroU64;
+pub(crate) use std::str::FromStr;
 
 pub(crate) trait PopList<T> {
   fn pop_list(&mut self, _: usize) -> impl Iterator<Item = T> + '_;

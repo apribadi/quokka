@@ -35,6 +35,7 @@ pub enum Stmt {
 #[derive(Debug)]
 pub enum Expr {
   LiteralBool(bool),                   // true OR false
+  LiteralF64(f64),                     // 2.0
   LiteralI64(i64),                     // 3
   GetField(Box<(Expr, Symbol)>),       // a.foo
   GetIndex(Box<(Expr, Expr)>),         // a[b]

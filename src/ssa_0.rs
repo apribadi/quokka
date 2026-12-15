@@ -21,13 +21,14 @@ pub struct FunDef {
   pub len: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub enum Inst {
   Label(Arity, Arity),
   Pop(Index),
   Put(Index, Value),
   Const(Symbol),
   ConstBool(bool),
+  ConstF64(f64),
   ConstI64(i64),
   DefLocal(Value),
   GetLocal(Local),
@@ -126,6 +127,7 @@ impl std::fmt::Display for Inst {
     | Self::Put(i, x) => write!(f, "PUT {} %{}", i, x),
     | Self::Const(s) => write!(f, "= CONST {}", s),
     | Self::ConstBool(p) => write!(f, "= CONST-BOOL {}", p),
+    | Self::ConstF64(n) => write!(f, "= CONST-F64 {}", n),
     | Self::ConstI64(n) => write!(f, "= CONST-I64 {}", n),
     | Self::DefLocal(x) => write!(f, "= DEF-LOCAL %{}", x),
     | Self::GetLocal(v) => write!(f, "= [ %{} ]", v),
@@ -156,6 +158,7 @@ impl Inst {
     | &Self::Put(i, x) => Self::Put(i, f(x)),
     | &Self::Const(_) => *self,
     | &Self::ConstBool(_) => *self,
+    | &Self::ConstF64(_) => *self,
     | &Self::ConstI64(_) => *self,
     | &Self::DefLocal(v) => Self::DefLocal(f(v)),
     | &Self::GetLocal(v) => Self::GetLocal(f(v)),

@@ -608,9 +608,12 @@ impl<'a> Parser<'a> {
   }
 
   fn on_literal_num(&mut self, x: &str) {
-    match i64::from_str_radix(x, 10) {
-    | Err(_) => self.on_fail_expr(ParseError::MalformedNum),
-    | Ok(n) => self.push_expr(Expr::LiteralI64(n)),
+    if let Ok(x) = i64::from_str(x) {
+      self.push_expr(Expr::LiteralI64(x));
+    } else if let Ok(x) = f64::from_str(x) {
+      self.push_expr(Expr::LiteralF64(x));
+    } else {
+      self.on_fail_expr(ParseError::MalformedNum);
     }
   }
 
