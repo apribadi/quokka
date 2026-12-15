@@ -1,8 +1,13 @@
-pub fn scan(source: &[u8], f: impl FnMut(bool, &[u8])) {
+use crate::token::Token;
+use std::mem::transmute;
+
+pub fn scan(source: &[u8], f: impl FnMut(Token, bool, &[u8])) {
   let mut f = f;
   let mut t = Lexer::new(source);
-  while let Some(s) = t.next() {
-    f(s.0, s.1)
+  loop {
+    let token = t.next();
+    if token == Token::Eof { break; }
+    f(token, t.is_attached(), t.span())
   }
 }
 
@@ -13,6 +18,8 @@ pub struct Lexer<'a> {
   flags: u64,
   state: u64,
   count: usize,
+  is_attached: bool,
+  span: &'a [u8],
 }
 
 impl<'a> Lexer<'a> {
@@ -24,47 +31,75 @@ impl<'a> Lexer<'a> {
       flags: 2,
       state: 0,
       count: 0,
+      is_attached: false,
+      span: &[],
     }
   }
 
+  pub fn is_attached(&self) -> bool {
+    self.is_attached
+  }
+
+  pub fn span(&self) -> &'a [u8] {
+    self.span
+  }
+
   #[inline(never)]
-  pub fn next(&mut self) -> Option<(bool, &'a [u8])> {
+  pub fn next(&mut self) -> Token {
     let table = self.table;
     let source = self.source;
-    let mut i = self.index;
-    let mut u = self.flags;
-    let mut s = self.state;
-    let mut n = self.count;
+    let mut index = self.index;
+    let mut flags = self.flags;
+    let mut state = self.state;
+    let mut count = self.count;
+    let is_attached;
+    let span: &'a [u8];
     let token =
       loop {
         let c =
-          if i < source.len() {
-            source[i]
-          } else if i == source.len() {
+          if index < source.len() {
+            source[index]
+          } else if index == source.len() {
             0
           } else {
-            break None;
+            is_attached = false;
+            span = &[];
+            break Token::Eof;
           };
-        let t = table[c as usize];
-        let p = u & 1;
-        i = i + 1;
-        u = t.1.wrapping_shr(s as u32);
-        s = t.0.wrapping_shr(s as u32);
-        n = n + p as usize;
-        if (p != 0) & (u & 2 != 0) {
-          let k = n - self.count;
-          let a = i - 1 - k;
-          let b = i - 1;
-          let y = a + 1 == self.index;
-          let z = unsafe { source.get_unchecked(a .. b) };
-          break Some((y, z));
+        let entry = table[c as usize];
+        let prev_flags = flags;
+        index = index + 1;
+        flags = entry.1.wrapping_shr(state as u32);
+        state = entry.0.wrapping_shr(state as u32);
+        count = count + (prev_flags & 1) as usize;
+        if (prev_flags & 1 != 0) & (flags & 2 != 0) {
+          let k = count - self.count;
+          let a = index - 1 - k;
+          let b = index - 1;
+          is_attached = a + 1 == self.index;
+          span = unsafe { source.get_unchecked(a .. b) };
+          break classify(prev_flags, span);
         }
       };
-    self.index = i;
-    self.flags = u;
-    self.state = s;
-    self.count = n;
+    self.index = index;
+    self.flags = flags;
+    self.state = state;
+    self.count = count;
+    self.is_attached = is_attached;
+    self.span = span;
     token
+  }
+}
+
+#[inline(always)]
+fn classify(flags: u64, span: &[u8]) -> Token {
+  match (flags >> 2) & 0xf {
+  | 1 => {
+    unsafe { transmute::<u8, Token>(*span.get_unchecked(0)) }
+  }
+  | _ => {
+    Token::Error
+  }
   }
 }
 
@@ -181,6 +216,24 @@ static FLAG: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [3, 1, 3, 2, 3, 3, 3, 3, 3, 3, 1], // backslash
 ];
 
+static KIND: [[u8; NUM_STATES]; NUM_GROUPS] = [
+// 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A
+  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // illegal
+  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // space
+  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // newline
+  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // semicolon
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // punctuation
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // dot
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // colon
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // plus
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // hyphen
+  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // digit
+  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // letter
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // symbol
+  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // quote
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // backslash
+];
+
 const fn init(table: &mut [(u64, u64); 256]) {
   let mut c = 0usize;
   while c <= 255 {
@@ -188,8 +241,10 @@ const fn init(table: &mut [(u64, u64); 256]) {
     let mut b = 0u64;
     let mut k = 0usize;
     while k < NUM_STATES {
-      a |= ((STEP[GROUP[c] as usize][k] * 6) as u64) << (k * 6);
-      b |= (FLAG[GROUP[c] as usize][k] as u64) << (k * 6);
+      let x = STEP[GROUP[c] as usize][k] * 6;
+      let y = FLAG[GROUP[c] as usize][k] | KIND[GROUP[c] as usize][k] << 2;
+      a |= (x as u64) << k * 6;
+      b |= (y as u64) << k * 6;
       k += 1;
     }
     table[c] = (a, b);
