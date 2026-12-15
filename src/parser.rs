@@ -8,7 +8,7 @@ use crate::ast::Op1;
 use crate::ast::Op2;
 use crate::ast::Stmt;
 use crate::ast::Module;
-use crate::lexer::scan;
+use crate::dfa::Lexer;
 use crate::prelude::*;
 use crate::symbol::Symbol;
 use crate::symbol::SymbolTable;
@@ -17,7 +17,6 @@ use crate::token::Token;
 // TODO: consider defining a token immediately following a "}" as never attached
 
 pub fn parse(source: &[u8]) -> Module {
-  let source = scan(source);
   let mut t = Parser::new(&source);
   t.parse_item_list();
   Module {
@@ -25,12 +24,10 @@ pub fn parse(source: &[u8]) -> Module {
   }
 }
 
-struct Parser<'a, 'b> {
-  source: &'b [(Token, bool, &'a [u8])],
+struct Parser<'a> {
+  lexer: Lexer<'a>,
   token_index: usize,
   token: Token,
-  token_is_attached: bool,
-  token_span: &'a [u8],
   items: Vec<Item>,
   binds: Vec<Bind>,
   exprs: Vec<Expr>,
@@ -60,25 +57,14 @@ enum Priority {
   Unary,
 }
 
-fn next<'a, 'b>(
-    source: &'b [(Token, bool, &'a [u8])],
-  ) -> ((Token, bool, &'a [u8]), &'b [(Token, bool, &'a [u8])])
-{
-  match source.split_first() {
-  | None => ((Token::Eof, false, &[]), &[]),
-  | Some((&(x, y, z), source)) => ((x, y, z), source),
-  }
-}
-
-impl<'a, 'b> Parser<'a, 'b> {
-  fn new(source: &'b [(Token, bool, &'a [u8])]) -> Self {
-    let ((token, token_is_attached, token_span), source) = next(source);
+impl<'a> Parser<'a> {
+  fn new(source: &'a [u8]) -> Self {
+    let mut lexer = Lexer::new(source);
+    let token = lexer.next();
     Self {
-      source,
+      lexer,
       token_index: 0,
       token,
-      token_is_attached,
-      token_span,
       items: Vec::new(),
       binds: Vec::new(),
       exprs: Vec::new(),
@@ -90,12 +76,8 @@ impl<'a, 'b> Parser<'a, 'b> {
   }
 
   fn next(&mut self) {
-    let ((token, token_is_attached, token_span), source) = next(self.source);
-    self.source = source;
+    self.token = self.lexer.next();
     self.token_index += 1;
-    self.token = token;
-    self.token_is_attached = token_is_attached;
-    self.token_span = token_span;
   }
 
   fn token_index(&self) -> usize {
@@ -107,11 +89,11 @@ impl<'a, 'b> Parser<'a, 'b> {
   }
 
   fn token_is_attached(&self) -> bool {
-    self.token_is_attached
+    self.lexer.is_attached()
   }
 
   fn token_str(&self) -> &'a str {
-    str::from_utf8(self.token_span).unwrap()
+    str::from_utf8(self.lexer.span()).unwrap()
   }
 
   fn token_symbol(&mut self) -> Symbol {

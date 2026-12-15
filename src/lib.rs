@@ -2,7 +2,6 @@ pub mod ast;
 pub mod compile_0;
 pub mod typecheck;
 pub mod dfa;
-pub mod lexer;
 pub mod parser;
 pub mod prelude;
 pub mod primop;

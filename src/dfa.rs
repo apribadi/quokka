@@ -91,7 +91,7 @@ impl<'a> Lexer<'a> {
   }
 }
 
-#[inline(always)]
+#[inline(never)]
 fn classify(flags: u64, span: &[u8]) -> Token {
   match (flags >> 2) & 0xf {
   | 1 =>
