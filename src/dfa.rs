@@ -1,8 +1,8 @@
-pub fn scan(source: &[u8], f: impl FnMut(&[u8])) {
+pub fn scan(source: &[u8], f: impl FnMut(bool, &[u8])) {
   let mut f = f;
   let mut t = Lexer::new(source);
   while let Some(s) = t.next() {
-    f(s)
+    f(s.0, s.1)
   }
 }
 
@@ -28,7 +28,7 @@ impl<'a> Lexer<'a> {
   }
 
   #[inline(never)]
-  pub fn next(&mut self) -> Option<&'a [u8]> {
+  pub fn next(&mut self) -> Option<(bool, &'a [u8])> {
     let table = self.table;
     let source = self.source;
     let mut i = self.index;
@@ -52,9 +52,12 @@ impl<'a> Lexer<'a> {
         s = t.0.wrapping_shr(s as u32);
         n = n + p as usize;
         if (p != 0) & (u & 2 != 0) {
-          let a = i - 1 - (n - self.count);
+          let k = n - self.count;
+          let a = i - 1 - k;
           let b = i - 1;
-          break Some(unsafe { source.get_unchecked(a .. b) });
+          let y = a + 1 == self.index;
+          let z = unsafe { source.get_unchecked(a .. b) };
+          break Some((y, z));
         }
       };
     self.index = i;

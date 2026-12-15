@@ -26,6 +26,7 @@ pub enum Token {
   Query      = 0x3f, // ?
   At         = 0x40, // @
   LBracket   = 0x5b, // [
+  Backslash  = 0x5c, // \
   RBracket   = 0x5d, // ]
   BitXor     = 0x5e, // ^
   Underscore = 0x5f, // _
