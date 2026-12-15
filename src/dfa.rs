@@ -94,9 +94,18 @@ impl<'a> Lexer<'a> {
 #[inline(always)]
 fn classify(flags: u64, span: &[u8]) -> Token {
   match (flags >> 2) & 0xf {
-  | 1 => {
-    unsafe { transmute::<u8, Token>(*span.get_unchecked(0)) }
-  }
+  | 1 =>
+    unsafe { transmute::<u8, Token>(*span.get_unchecked(0)) },
+  | 2 =>
+    match span.len() {
+    | 3 => Token::DotDotDot,
+    | _ => Token::Error,
+    },
+  | 3 =>
+    match span.len() {
+    | 2 => Token::ColonColon,
+    | _ => Token::Error,
+    },
   | _ => {
     Token::Error
   }
@@ -222,16 +231,16 @@ static KIND: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // space
   [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // newline
   [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // semicolon
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // punctuation
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // dot
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // colon
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // plus
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // hyphen
+  [1, 9, 1, 0, 1, 1, 1, 1, 1, 1, 9], // punctuation
+  [1, 9, 1, 0, 1, 2, 1, 1, 1, 1, 9], // dot
+  [1, 9, 1, 0, 1, 1, 3, 1, 1, 1, 9], // colon
+  [1, 9, 1, 0, 9, 1, 1, 9, 9, 9, 9], // plus
+  [1, 9, 1, 0, 9, 1, 1, 9, 9, 9, 9], // hyphen
   [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // digit
   [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // letter
   [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // symbol
   [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // quote
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // backslash
+  [1, 9, 1, 0, 1, 1, 1, 1, 1, 1, 9], // backslash
 ];
 
 const fn init(table: &mut [(u64, u64); 256]) {

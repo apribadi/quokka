@@ -16,7 +16,7 @@ fn test_scan() {
       app1(f)
       * /
       +++++ foo 100 +100 -=
-      ...:::...:::
+      ...::...::
       only-kebob-case
       _``'
       asdf@@@
@@ -44,9 +44,9 @@ fn test_scan() {
 
   expect_test::expect![[r#"
       «app1» Error false
-      «(» Error true
+      «(» LParen true
       «f» Error true
-      «)» Error true
+      «)» RParen true
       «*» Mul false
       «/» Div false
       «+++++» Error false
@@ -54,13 +54,13 @@ fn test_scan() {
       «100» Error false
       «+100» Error false
       «-=» Error false
-      «...» Error false
-      «:::» Error true
-      «...» Error true
-      «:::» Error true
+      «...» DotDotDot false
+      «::» ColonColon true
+      «...» DotDotDot true
+      «::» ColonColon true
       «only-kebob-case» Error false
       «_» Underscore false
-      «`» Error true
+      «`» Backtick true
       «`» Backtick true
       «'» Apostrophe true
       «asdf@@@» Error false
@@ -71,19 +71,19 @@ fn test_scan() {
       «1.1.1.1» Error false
       «-1.1.1.1» Error false
       «a» Error false
-      «,» Error true
+      «,» Comma true
       «b» Error true
-      «,» Error true
+      «,» Comma true
       «c» Error true
       «foo» Error false
-      «.» Error true
+      «.» Dot true
       «bar» Error true
-      «.» Error true
+      «.» Dot true
       «baz» Error true
       «foo» Error false
-      «:» Error true
+      «:» Colon true
       «bar» Error true
-      «:» Error true
+      «:» Colon true
       «baz» Error true
       «\» Backslash false
       «\» Backslash true
@@ -93,16 +93,16 @@ fn test_scan() {
       «\» Backslash false
       «(» LParen true
       «x» Error true
-      «)» Error true
+      «)» RParen true
       «0foo.bar» Error false
       «0foo» Error false
-      «:» Error true
+      «:» Colon true
       «bar» Error true
       «a0» Error false
-      «.» Error true
+      «.» Dot true
       «b» Error true
       «++0» Error false
-      «.» Error true
+      «.» Dot true
       «a» Error true
       «"foo\\"» Error false
       «"foo\""» Error false
@@ -126,16 +126,16 @@ fn test_scan() {
   expect_test::expect![[r#"
       «fun» Error false
       «fib» Error false
-      «(» Error true
+      «(» LParen true
       «n» Error true
-      «)» Error true
+      «)» RParen true
       «{» LBrace false
       «if» Error false
       «(» LParen false
       «n» Error true
       «<=» Error false
       «2» Error false
-      «)» Error true
+      «)» RParen true
       «{» LBrace false
       «return» Error false
       «n» Error false
@@ -144,18 +144,18 @@ fn test_scan() {
       «{» LBrace false
       «return» Error false
       «fib» Error false
-      «(» Error true
+      «(» LParen true
       «n» Error true
       «-» Sub false
       «1» Error false
-      «)» Error true
+      «)» RParen true
       «+» Add false
       «fib» Error false
-      «(» Error true
+      «(» LParen true
       «n» Error true
       «-» Sub false
       «2» Error false
-      «)» Error true
+      «)» RParen true
       «}» RBrace false
       «}» RBrace false
   "#]].assert_eq(o.drain(..).as_str());

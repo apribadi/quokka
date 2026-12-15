@@ -43,6 +43,7 @@ pub enum Token {
   CmpLe,             // <=
   CmpNe,             // !=
   DotDotDot,         // ...
+  ColonColon,        // ::
   Shl,               // <<
   ShortCircuitAnd,   // &&
   ShortCircuitOr,    // ||
