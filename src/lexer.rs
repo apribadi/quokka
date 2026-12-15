@@ -164,7 +164,7 @@ fn classify(last_state: u8, span: &[u8]) -> Token {
   | 4 | 5 | 6 | 7 | 9 =>
     unsafe { std::mem::transmute::<u8, Token>(*span.get_unchecked(0)) },
   | 8 | B | C | K =>
-    Token::Int,
+    Token::Num,
   | H =>
     match span.len() {
       3 => Token::DotDotDot,

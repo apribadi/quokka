@@ -125,9 +125,26 @@ fn classify(flags: u64, span: &[u8]) -> Token {
     | b"while" => Token::While,
     | _ => Token::Symbol,
     },
-  | _ => {
-    Token::Error
-  }
+  | 5 =>
+    Token::Num,
+  | 6 =>
+    match span {
+    | b"==" => Token::CmpEq,
+    | b">=" => Token::CmpGe,
+    | b"<=" => Token::CmpLe,
+    | b"!=" => Token::CmpNe,
+    | b"<<" => Token::Shl,
+    | b">>" => Token::Shr,
+    | b"+=" => Token::AddEqual,
+    | b"-=" => Token::SubEqual,
+    | b"&&" => Token::ShortCircuitAnd,
+    | b"||" => Token::ShortCircuitOr,
+    | _ => Token::Error,
+    },
+  | 7 =>
+    Token::Quote,
+  | _ =>
+    Token::Error,
   }
 }
 
@@ -247,20 +264,20 @@ static FLAG: [[u8; NUM_STATES]; NUM_GROUPS] = [
 
 static KIND: [[u8; NUM_STATES]; NUM_GROUPS] = [
 // 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A
-  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // illegal
-  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // space
-  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // newline
-  [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 9], // semicolon
-  [1, 9, 1, 0, 1, 1, 1, 1, 1, 1, 9], // punctuation
-  [1, 9, 1, 0, 1, 2, 1, 1, 1, 1, 9], // dot
-  [1, 9, 1, 0, 1, 1, 3, 1, 1, 1, 9], // colon
-  [1, 9, 1, 0, 9, 1, 1, 9, 9, 9, 9], // plus
-  [1, 9, 1, 0, 4, 1, 1, 9, 9, 9, 9], // hyphen
-  [9, 9, 9, 0, 4, 9, 9, 9, 9, 9, 9], // digit
-  [4, 9, 9, 0, 4, 9, 9, 9, 9, 9, 9], // letter
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // operator
-  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // quote
-  [1, 9, 1, 0, 1, 1, 1, 1, 1, 1, 9], // backslash
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // illegal
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // space
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // newline
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // semicolon
+  [1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0], // punctuation
+  [1, 0, 1, 0, 1, 2, 1, 1, 1, 1, 0], // dot
+  [1, 0, 1, 0, 1, 1, 3, 1, 1, 1, 0], // colon
+  [1, 0, 1, 0, 6, 1, 1, 6, 5, 6, 0], // plus
+  [1, 0, 1, 0, 4, 1, 1, 6, 5, 6, 0], // hyphen
+  [5, 0, 5, 0, 4, 5, 5, 5, 5, 6, 0], // digit
+  [4, 0, 4, 0, 4, 4, 4, 6, 5, 6, 0], // letter
+  [1, 0, 1, 0, 6, 1, 1, 6, 5, 6, 0], // operator
+  [0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0], // quote
+  [1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0], // backslash
 ];
 
 const fn init(table: &mut [(u64, u64); 256]) {

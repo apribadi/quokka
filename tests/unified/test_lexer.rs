@@ -36,8 +36,8 @@ fn test_scan() {
       "/" Div false
       "+++++" Error false
       "foo" Symbol false
-      "100" Int false
-      "+100" Int false
+      "100" Num false
+      "+100" Num false
       "-=" SubEqual false
       "only-kebob-case" Symbol false
       "_" Underscore false
@@ -88,7 +88,7 @@ fun fib(n) {
       "if" If false
       "n" Symbol false
       "<=" CmpLe false
-      "2" Int false
+      "2" Num false
       "{" LBrace false
       "return" Return false
       "n" Symbol false
@@ -100,14 +100,14 @@ fun fib(n) {
       "(" LParen true
       "n" Symbol true
       "-" Sub false
-      "1" Int false
+      "1" Num false
       ")" RParen true
       "+" Add false
       "fib" Symbol false
       "(" LParen true
       "n" Symbol true
       "-" Sub false
-      "2" Int false
+      "2" Num false
       ")" RParen true
       "}" RBrace false
   "#]].assert_eq(o.drain(..).as_str());

@@ -65,6 +65,6 @@ pub enum Token {
   True,
   While,
   Symbol,
-  Int,
+  Num,
   Quote,
 }

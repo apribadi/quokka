@@ -26,6 +26,7 @@ fn test_scan() {
       +0.0.0.0
       1.1.1.1
       -1.1.1.1
+      >> <<
       a,b,c
       foo.bar.baz
       foo:bar:baz
@@ -51,9 +52,9 @@ fn test_scan() {
       «/» Div false
       «+++++» Error false
       «foo» Symbol false
-      «100» Error false
-      «+100» Error false
-      «-=» Error false
+      «100» Num false
+      «+100» Num false
+      «-=» SubEqual false
       «...» DotDotDot false
       «::» ColonColon true
       «...» DotDotDot true
@@ -65,11 +66,13 @@ fn test_scan() {
       «'» Apostrophe true
       «asdf@@@» Error false
       «@@123» Error false
-      «000» Error false
-      «0.0.0.0» Error false
-      «+0.0.0.0» Error false
-      «1.1.1.1» Error false
-      «-1.1.1.1» Error false
+      «000» Num false
+      «0.0.0.0» Num false
+      «+0.0.0.0» Num false
+      «1.1.1.1» Num false
+      «-1.1.1.1» Num false
+      «>>» Shr false
+      «<<» Shl false
       «a» Symbol false
       «,» Comma true
       «b» Symbol true
@@ -94,18 +97,18 @@ fn test_scan() {
       «(» LParen true
       «x» Symbol true
       «)» RParen true
-      «0foo.bar» Error false
-      «0foo» Error false
+      «0foo.bar» Num false
+      «0foo» Num false
       «:» Colon true
       «bar» Error true
       «a0» Symbol false
       «.» Dot true
-      «b» Error true
+      «b» Symbol true
       «++0» Error false
       «.» Dot true
-      «a» Error true
-      «"foo\\"» Error false
-      «"foo\""» Error false
+      «a» Symbol true
+      «"foo\\"» Quote false
+      «"foo\""» Quote false
       «.» Dot true
       «len» Error true
   "#]].assert_eq(o.drain(..).as_str());
@@ -133,8 +136,8 @@ fn test_scan() {
       «if» If false
       «(» LParen false
       «n» Symbol true
-      «<=» Error false
-      «2» Error false
+      «<=» CmpLe false
+      «2» Num false
       «)» RParen true
       «{» LBrace false
       «return» Return false
@@ -147,14 +150,14 @@ fn test_scan() {
       «(» LParen true
       «n» Symbol true
       «-» Sub false
-      «1» Error false
+      «1» Num false
       «)» RParen true
       «+» Add false
       «fib» Symbol false
       «(» LParen true
       «n» Symbol true
       «-» Sub false
-      «2» Error false
+      «2» Num false
       «)» RParen true
       «}» RBrace false
       «}» RBrace false

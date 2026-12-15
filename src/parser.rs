@@ -46,7 +46,7 @@ pub enum ParseError {
   ExpectedExpression,
   ExpectedName,
   ExpectedToken(Token),
-  MalformedInt,
+  MalformedNum,
 }
 
 #[derive(Eq, Ord, PartialEq, PartialOrd)]
@@ -241,10 +241,10 @@ impl<'a, 'b> Parser<'a, 'b> {
       self.next();
       self.on_literal_bool(false);
     }
-    | Token::Int => {
+    | Token::Num => {
       let value = self.token_str();
       self.next();
-      self.on_literal_int(value);
+      self.on_literal_num(value);
     }
     | Token::Symbol => {
       let symbol = self.token_symbol();
@@ -625,9 +625,9 @@ impl<'a, 'b> Parser<'a, 'b> {
     self.push_expr(Expr::LiteralBool(value));
   }
 
-  fn on_literal_int(&mut self, x: &str) {
+  fn on_literal_num(&mut self, x: &str) {
     match i64::from_str_radix(x, 10) {
-    | Err(_) => self.on_fail_expr(ParseError::MalformedInt),
+    | Err(_) => self.on_fail_expr(ParseError::MalformedNum),
     | Ok(n) => self.push_expr(Expr::LiteralI64(n)),
     }
   }
