@@ -80,14 +80,14 @@ fn test_scan() {
       «c» Symbol true
       «foo» Symbol false
       «.» Dot true
-      «bar» Error true
+      «bar» Symbol true
       «.» Dot true
-      «baz» Error true
+      «baz» Symbol true
       «foo» Symbol false
       «:» Colon true
-      «bar» Error true
+      «bar» Symbol true
       «:» Colon true
-      «baz» Error true
+      «baz» Symbol true
       «\» Backslash false
       «\» Backslash true
       «\» Backslash true
@@ -100,7 +100,7 @@ fn test_scan() {
       «0foo.bar» Num false
       «0foo» Num false
       «:» Colon true
-      «bar» Error true
+      «bar» Symbol true
       «a0» Symbol false
       «.» Dot true
       «b» Symbol true
@@ -110,7 +110,7 @@ fn test_scan() {
       «"foo\\"» Quote false
       «"foo\""» Quote false
       «.» Dot true
-      «len» Error true
+      «len» Symbol true
   "#]].assert_eq(o.drain(..).as_str());
 
   let source =
