@@ -50,27 +50,26 @@ impl<'a> Lexer<'a> {
             source[index]
           } else if index == source.len() {
             0x0a // newline
-          } else if count > self.count {
-            // incomplete token (e.g. quote)
+          } else {
             debug_assert!(index == source.len() + 1);
             let a = index - 1 - (count - self.count);
             let b = index - 1;
             is_attached = a + 1 == self.index;
             span = unsafe { source.get_unchecked(a .. b) };
-            break Token::Error;
-          } else {
-            debug_assert!(index == source.len() + 1);
-            is_attached = false;
-            span = &[];
-            break Token::Eof;
+            if count > self.count {
+              break Token::Error; // incomplete token (e.g. quote)
+            } else {
+              break Token::Eof;
+            }
           };
         let entry = table[c as usize];
+        let u = flags & 1;
         let prev_flags = flags;
         index = index + 1;
         flags = entry.1.wrapping_shr(state as u32);
         state = entry.0.wrapping_shr(state as u32);
-        count = count + (prev_flags & 1) as usize;
-        if (prev_flags & 1 != 0) & (flags & 2 != 0) {
+        count = count + u as usize;
+        if (u != 0) & (flags & 2 != 0) {
           let a = index - 1 - (count - self.count);
           let b = index - 1;
           is_attached = a + 1 == self.index;
@@ -88,6 +87,7 @@ impl<'a> Lexer<'a> {
   }
 }
 
+#[inline(never)]
 fn classify(flags: u64, span: &[u8]) -> Token {
   match (flags >> 2) & 0xf {
   | 1 =>

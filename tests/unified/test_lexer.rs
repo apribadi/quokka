@@ -6,10 +6,10 @@ fn dump(o: &mut String, source: &[u8]) {
   let mut t = Lexer::new(source);
   loop {
     let token = t.next();
-    if token == Token::Eof { break; }
     let is_attached = t.is_attached();
     let span = t.span();
     write!(o, "«{}» {:?} {}\n", str::from_utf8(span).unwrap(), token, is_attached);
+    if token == Token::Eof { break; }
   }
 }
 
@@ -45,8 +45,7 @@ fn test_scan() {
       a0.b
       ++0.a
       "foo\\"
-      "foo\"".len
-      ;"#;
+      "foo\"".len"#;
 
   dump(&mut o, source);
 
@@ -123,6 +122,7 @@ fn test_scan() {
       «"foo\""» Quote false
       «.» Dot true
       «len» Symbol true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   let source =
@@ -173,6 +173,7 @@ fn test_scan() {
       «)» RParen true
       «}» RBrace false
       «}» RBrace false
+      «» Eof false
   "#]].assert_eq(o.drain(..).as_str());
 }
 
@@ -186,6 +187,7 @@ fn test_eof() {
       «foo» Symbol false
       «bar» Symbol false
       «"baz» Error false
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   dump(&mut o, br#"foo bar "baz\"#);
@@ -194,6 +196,7 @@ fn test_eof() {
       «foo» Symbol false
       «bar» Symbol false
       «"baz\» Error false
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   dump(&mut o, br#"foo bar ;"#);
@@ -201,5 +204,6 @@ fn test_eof() {
   expect_test::expect![[r#"
       «foo» Symbol false
       «bar» Symbol false
+      «» Eof false
   "#]].assert_eq(o.drain(..).as_str());
 }
