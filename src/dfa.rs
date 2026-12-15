@@ -106,6 +106,25 @@ fn classify(flags: u64, span: &[u8]) -> Token {
     | 2 => Token::ColonColon,
     | _ => Token::Error,
     },
+  | 4 =>
+    match span {
+    | b"break" => Token::Break,
+    | b"continue" => Token::Continue,
+    | b"do" => Token::Do,
+    | b"elif" => Token::Elif,
+    | b"else" => Token::Else,
+    | b"false" => Token::False,
+    | b"for" => Token::For,
+    | b"fun" => Token::Fun,
+    | b"if" => Token::If,
+    | b"let" => Token::Let,
+    | b"loop" => Token::Loop,
+    | b"mut" => Token::Mut,
+    | b"return" => Token::Return,
+    | b"true" => Token::True,
+    | b"while" => Token::While,
+    | _ => Token::Symbol,
+    },
   | _ => {
     Token::Error
   }
@@ -137,7 +156,7 @@ const F: u8 = 15;
 // 8 - hyphen       -
 // 9 - digit        0 1 2 3 4 5 6 7 8 9
 // A - letter       A Z a z
-// B - symbol       ! # $ % & * / < = > ? @ ^ _ | ~
+// B - operator     ! # $ % & * / < = > ? @ ^ _ | ~
 // C - quote        "
 // D - backslash    \
 
@@ -147,12 +166,12 @@ const F: u8 = 15;
 // 1 - quote
 // 2 - illegal
 // 3 - comment
-// 4 - identifier
+// 4 - symbol
 // 5 - dots
 // 6 - colons
 // 7 - sign
 // 8 - number
-// 9 - symbol
+// 9 - operator
 // A - quote escape
 
 // FLAG
@@ -165,9 +184,10 @@ const F: u8 = 15;
 // 1 - punctuation / 1 character operator
 // 2 - dots
 // 3 - colon
-// 4 - number
-// 5 - symbol
-// 6 - quote
+// 4 - symbol
+// 5 - number
+// 6 - operator
+// 7 - quote
 
 static GROUP: [u8; 256] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0,
@@ -202,7 +222,7 @@ static STEP: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [7, 1, 7, 3, 4, 7, 7, 9, 8, 9, 1], // hyphen
   [8, 1, 8, 3, 4, 8, 8, 8, 8, 9, 1], // digit
   [4, 1, 9, 3, 4, 9, 9, 9, 8, 9, 1], // letter
-  [9, 1, 9, 3, 9, 9, 9, 9, 8, 9, 1], // symbol
+  [9, 1, 9, 3, 9, 9, 9, 9, 8, 9, 1], // operator
   [1, 0, 1, 3, 1, 1, 1, 1, 1, 1, 1], // quote
   [0, A, 0, 3, 0, 0, 0, 0, 0, 0, 1], // backslash
 ];
@@ -220,7 +240,7 @@ static FLAG: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [3, 1, 3, 2, 1, 3, 3, 1, 1, 1, 1], // hyphen
   [3, 1, 3, 2, 1, 3, 3, 1, 1, 1, 1], // digit
   [3, 1, 3, 2, 1, 3, 3, 1, 1, 1, 1], // letter
-  [3, 1, 3, 2, 1, 3, 3, 1, 1, 1, 1], // symbol
+  [3, 1, 3, 2, 1, 3, 3, 1, 1, 1, 1], // operator
   [3, 1, 3, 2, 3, 3, 3, 3, 3, 3, 1], // quote
   [3, 1, 3, 2, 3, 3, 3, 3, 3, 3, 1], // backslash
 ];
@@ -235,10 +255,10 @@ static KIND: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [1, 9, 1, 0, 1, 2, 1, 1, 1, 1, 9], // dot
   [1, 9, 1, 0, 1, 1, 3, 1, 1, 1, 9], // colon
   [1, 9, 1, 0, 9, 1, 1, 9, 9, 9, 9], // plus
-  [1, 9, 1, 0, 9, 1, 1, 9, 9, 9, 9], // hyphen
-  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // digit
-  [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // letter
-  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // symbol
+  [1, 9, 1, 0, 4, 1, 1, 9, 9, 9, 9], // hyphen
+  [9, 9, 9, 0, 4, 9, 9, 9, 9, 9, 9], // digit
+  [4, 9, 9, 0, 4, 9, 9, 9, 9, 9, 9], // letter
+  [1, 9, 1, 0, 9, 9, 9, 9, 9, 9, 9], // operator
   [9, 9, 9, 0, 9, 9, 9, 9, 9, 9, 9], // quote
   [1, 9, 1, 0, 1, 1, 1, 1, 1, 1, 9], // backslash
 ];

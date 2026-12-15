@@ -43,14 +43,14 @@ fn test_scan() {
   dump(&mut o, source);
 
   expect_test::expect![[r#"
-      «app1» Error false
+      «app1» Symbol false
       «(» LParen true
-      «f» Error true
+      «f» Symbol true
       «)» RParen true
       «*» Mul false
       «/» Div false
       «+++++» Error false
-      «foo» Error false
+      «foo» Symbol false
       «100» Error false
       «+100» Error false
       «-=» Error false
@@ -58,7 +58,7 @@ fn test_scan() {
       «::» ColonColon true
       «...» DotDotDot true
       «::» ColonColon true
-      «only-kebob-case» Error false
+      «only-kebob-case» Symbol false
       «_» Underscore false
       «`» Backtick true
       «`» Backtick true
@@ -70,17 +70,17 @@ fn test_scan() {
       «+0.0.0.0» Error false
       «1.1.1.1» Error false
       «-1.1.1.1» Error false
-      «a» Error false
+      «a» Symbol false
       «,» Comma true
-      «b» Error true
+      «b» Symbol true
       «,» Comma true
-      «c» Error true
-      «foo» Error false
+      «c» Symbol true
+      «foo» Symbol false
       «.» Dot true
       «bar» Error true
       «.» Dot true
       «baz» Error true
-      «foo» Error false
+      «foo» Symbol false
       «:» Colon true
       «bar» Error true
       «:» Colon true
@@ -89,16 +89,16 @@ fn test_scan() {
       «\» Backslash true
       «\» Backslash true
       «\» Backslash false
-      «foo» Error true
+      «foo» Symbol true
       «\» Backslash false
       «(» LParen true
-      «x» Error true
+      «x» Symbol true
       «)» RParen true
       «0foo.bar» Error false
       «0foo» Error false
       «:» Colon true
       «bar» Error true
-      «a0» Error false
+      «a0» Symbol false
       «.» Dot true
       «b» Error true
       «++0» Error false
@@ -124,35 +124,35 @@ fn test_scan() {
   dump(&mut o, source);
 
   expect_test::expect![[r#"
-      «fun» Error false
-      «fib» Error false
+      «fun» Fun false
+      «fib» Symbol false
       «(» LParen true
-      «n» Error true
+      «n» Symbol true
       «)» RParen true
       «{» LBrace false
-      «if» Error false
+      «if» If false
       «(» LParen false
-      «n» Error true
+      «n» Symbol true
       «<=» Error false
       «2» Error false
       «)» RParen true
       «{» LBrace false
-      «return» Error false
-      «n» Error false
+      «return» Return false
+      «n» Symbol false
       «}» RBrace false
-      «else» Error false
+      «else» Else false
       «{» LBrace false
-      «return» Error false
-      «fib» Error false
+      «return» Return false
+      «fib» Symbol false
       «(» LParen true
-      «n» Error true
+      «n» Symbol true
       «-» Sub false
       «1» Error false
       «)» RParen true
       «+» Add false
-      «fib» Error false
+      «fib» Symbol false
       «(» LParen true
-      «n» Error true
+      «n» Symbol true
       «-» Sub false
       «2» Error false
       «)» RParen true
