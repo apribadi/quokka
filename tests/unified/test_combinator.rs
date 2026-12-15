@@ -69,8 +69,8 @@ fn test_apply() {
       ; foo : ∀ '0 . fun('0) -> ('0)
       %22 LABEL ['0] [fun('0) -> ('0), '0]
       %23 = POP 0 : '0
-      %24 = CONST id : fun('0) -> ('0)
-      %25 = CONST app1 : fun(fun('0) -> ('0), '0) -> ('0)
+      %24 = INSTANTIATE id : fun('0) -> ('0)
+      %25 = INSTANTIATE app1 : fun(fun('0) -> ('0), '0) -> ('0)
       %26 PUT 0 %24
       %27 PUT 1 %23
       %28 TAIL-CALL %25
@@ -78,8 +78,8 @@ fn test_apply() {
       %29 LABEL ['0, '1] [fun('0, '1) -> ('1, '0), '0, '1]
       %30 = POP 0 : '0
       %31 = POP 1 : '1
-      %32 = CONST flip : fun('0, '1) -> ('1, '0)
-      %33 = CONST app2 : fun(fun('0, '1) -> ('1, '0), '0, '1) -> ('1, '0)
+      %32 = INSTANTIATE flip : fun('0, '1) -> ('1, '0)
+      %33 = INSTANTIATE app2 : fun(fun('0, '1) -> ('1, '0), '0, '1) -> ('1, '0)
       %34 PUT 0 %32
       %35 PUT 1 %30
       %36 PUT 2 %31
@@ -87,9 +87,9 @@ fn test_apply() {
       ; baz : ∀ '0 . fun('0) -> ('0)
       %38 LABEL ['0] [fun(fun('0) -> ('0), '0) -> ('0), fun('0) -> ('0), '0]
       %39 = POP 0 : '0
-      %40 = CONST app1 : fun(fun('0) -> ('0), '0) -> ('0)
-      %41 = CONST id : fun('0) -> ('0)
-      %42 = CONST app2 : fun(fun(fun('0) -> ('0), '0) -> ('0), fun('0) -> ('0), '0) -> ('0)
+      %40 = INSTANTIATE app1 : fun(fun('0) -> ('0), '0) -> ('0)
+      %41 = INSTANTIATE id : fun('0) -> ('0)
+      %42 = INSTANTIATE app2 : fun(fun(fun('0) -> ('0), '0) -> ('0), fun('0) -> ('0), '0) -> ('0)
       %43 PUT 0 %40
       %44 PUT 1 %41
       %45 PUT 2 %39

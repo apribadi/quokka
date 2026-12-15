@@ -647,7 +647,7 @@ impl Ctx {
     | &Expr::Variable(s) => {
       let x =
         match self.scope.lookup(s) {
-        | None => self.out.emit(Inst::Const(s)),
+        | None => self.out.emit(Inst::Instantiate(s)),
         | Some(&Referent::Local(v)) => self.out.emit(Inst::GetLocal(v)),
         | Some(&Referent::Value(x)) => x,
         };

@@ -41,8 +41,8 @@ pub fn typecheck(module: &Module)
         InstTyped::Op1(op, x, resolve_op1(op), solver.fresh()),
       | &Inst::Op2(op, x, y) =>
         InstTyped::Op2(op, x, y, resolve_op2(op), solver.fresh()),
-      | &Inst::Const(s) =>
-        InstTyped::Const(s, solver.fresh()),
+      | &Inst::Instantiate(s) =>
+        InstTyped::Instantiate(s, solver.fresh()),
       | &Inst::Pop(i) =>
         InstTyped::Pop(i, solver.fresh()),
       | &Inst::DefLocal(x) =>
@@ -99,7 +99,7 @@ pub fn typecheck(module: &Module)
       | &InstTyped::Put(i, x) => {
         solver.unify(block_outs[i], value_type(&code, x));
       }
-      | &InstTyped::Const(s, t) => {
+      | &InstTyped::Instantiate(s, t) => {
         if let Some(&u) = letrec_environment.get(&s) {
           solver.unify(t, u);
         } else if let Some(u) = global_environment.get(&s) {
@@ -246,7 +246,7 @@ fn local_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
 fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
   match &code[index] {
   | &InstTyped::Pop(_, t)
-  | &InstTyped::Const(_, t)
+  | &InstTyped::Instantiate(_, t)
   | &InstTyped::ConstBool(_, t)
   | &InstTyped::ConstI64(_, t)
   | &InstTyped::GetLocal(_, t)
@@ -288,7 +288,7 @@ pub enum InstTyped<T> {
   Label(Box<[T]>, Box<[T]>),
   Pop(Index, T),
   Put(Index, Value),
-  Const(Symbol, T),
+  Instantiate(Symbol, T),
   ConstBool(bool, T),
   ConstF64(f64, T),
   ConstI64(i64, T),
@@ -601,7 +601,7 @@ impl<T> InstTyped<T> {
         InstTyped::Label(list::try_map(a, &f)?, list::try_map(b, &f)?),
       | &InstTyped::Pop(i, ref t) => InstTyped::Pop(i, f(t)?),
       | &InstTyped::Put(i, x) => InstTyped::Put(i, x),
-      | &InstTyped::Const(x, ref t) => InstTyped::Const(x, f(t)?),
+      | &InstTyped::Instantiate(x, ref t) => InstTyped::Instantiate(x, f(t)?),
       | &InstTyped::ConstBool(x, ref t) => InstTyped::ConstBool(x, f(t)?),
       | &InstTyped::ConstF64(x, ref t) => InstTyped::ConstF64(x, f(t)?),
       | &InstTyped::ConstI64(x, ref t) => InstTyped::ConstI64(x, f(t)?),
@@ -636,8 +636,8 @@ impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> 
       write!(f, "= POP {} : {}", i, t),
     | &Self::Put(i, x) =>
       write!(f, "PUT {} %{}", i, x),
-    | &Self::Const(s, ref t) =>
-      write!(f, "= CONST {} : {}", s, t),
+    | &Self::Instantiate(s, ref t) =>
+      write!(f, "= INSTANTIATE {} : {}", s, t),
     | &Self::ConstBool(p, ref t) =>
       write!(f, "= CONST-BOOL {} : {}", p, t),
     | &Self::ConstF64(n, ref t) =>
