@@ -1,10 +1,16 @@
 use crate::prelude::*;
-use quokka::dfa::scan;
+use quokka::lexer::Lexer;
+use quokka::token::Token;
 
 fn dump(o: &mut String, source: &[u8]) {
-  scan(source, |token, is_attached, span| {
+  let mut t = Lexer::new(source);
+  loop {
+    let token = t.next();
+    if token == Token::Eof { break; }
+    let is_attached = t.is_attached();
+    let span = t.span();
     write!(o, "«{}» {:?} {}\n", str::from_utf8(span).unwrap(), token, is_attached);
-  });
+  }
 }
 
 #[test]

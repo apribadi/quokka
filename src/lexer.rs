@@ -1,16 +1,6 @@
 use crate::token::Token;
 use std::mem::transmute;
 
-pub fn scan(source: &[u8], f: impl FnMut(Token, bool, &[u8])) {
-  let mut f = f;
-  let mut t = Lexer::new(source);
-  loop {
-    let token = t.next();
-    if token == Token::Eof { break; }
-    f(token, t.is_attached(), t.span())
-  }
-}
-
 pub struct Lexer<'a> {
   table: &'static [(u64, u64); 256],
   source: &'a [u8],
@@ -44,7 +34,6 @@ impl<'a> Lexer<'a> {
     self.span
   }
 
-  #[inline(never)]
   pub fn next(&mut self) -> Token {
     let table = self.table;
     let source = self.source;
@@ -91,7 +80,6 @@ impl<'a> Lexer<'a> {
   }
 }
 
-#[inline(never)]
 fn classify(flags: u64, span: &[u8]) -> Token {
   match (flags >> 2) & 0xf {
   | 1 =>
@@ -155,10 +143,8 @@ const A: u8 = 10;
 const B: u8 = 11;
 const C: u8 = 12;
 const D: u8 = 13;
-/*
-const E: u8 = 14;
-const F: u8 = 15;
-*/
+// const E: u8 = 14;
+// const F: u8 = 15;
 
 // BYTE GROUP
 //
@@ -166,14 +152,14 @@ const F: u8 = 15;
 // 1 - space        HT SP
 // 2 - newline      LF
 // 3 - semicolon    ;
-// 4 - punctuation  ' ( ) , [ ] ` { }
+// 4 - punctuation  ' ( ) , / [ ] ` { }
 // 5 - dot          .
 // 6 - colon        :
 // 7 - plus         +
 // 8 - hyphen       -
 // 9 - digit        0 1 2 3 4 5 6 7 8 9
 // A - letter       A Z a z
-// B - operator     ! # $ % & * / < = > ? @ ^ _ | ~
+// B - operator     ! # $ % & * < = > ? @ ^ _ | ~
 // C - quote        "
 // D - backslash    \
 
@@ -209,7 +195,7 @@ const F: u8 = 15;
 static GROUP: [u8; 256] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  1, B, C, B, B, B, B, 4, 4, 4, B, 7, 4, 8, 5, B,
+  1, B, C, B, B, B, B, 4, 4, 4, B, 7, 4, 8, 5, 4,
   9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 6, 3, B, B, B, B,
   B, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
   A, A, A, A, A, A, A, A, A, A, A, 4, D, 4, B, B,
