@@ -1,54 +1,67 @@
-// 0b01 - continue
-// 0b10 - skip
-// 0b11 - start
-//
-// emit when
-// - a == start | continue
-// - b == start | nil
-//
-// - ((a & 0b01) != 0) && ((b & 0b10) != 0)
-
-fn next(
-    u: u64,   // curr flags
-    s: u64,   // curr state
-    n: usize, // curr count
-    c: u8,    // char
-    t: &[(u64, u64); 256]
-  ) -> (
-    u64,
-    u64,
-    usize,
-    bool,
-  )
-{
-  let x = t[c as usize];
-  let v = x.1.wrapping_shr(s as u32);
-  let s = x.0.wrapping_shr(s as u32);
-  let a = u & 1;
-  let b = v & 2;
-  let n = n + a as usize;
-  let p = (a != 0) & (b != 0);
-  (v, s, n, p)
-}
-
 pub fn scan(source: &[u8], f: impl FnMut(&[u8])) {
   let mut f = f;
-  let table = &TABLE;
-  let mut flags = 2;
-  let mut state = 0;
-  let mut count = 0;
-  let mut consumed = 0;
-  let mut ccccc = 0u8;
-  for (i, &c) in source.iter().enumerate() {
-    let x = next(flags, state, count, c, table);
-    flags = x.0;
-    state = x.1;
-    count = x.2;
-    if x.3 {
-      f(unsafe { source.get_unchecked(i - (count - consumed) .. i) });
-      consumed = count;
+  let mut t = Lexer::new(source);
+  while let Some(s) = t.next() {
+    f(s)
+  }
+}
+
+pub struct Lexer<'a> {
+  table: &'static [(u64, u64); 256],
+  source: &'a [u8],
+  index: usize,
+  flags: u64,
+  state: u64,
+  count: usize,
+}
+
+impl<'a> Lexer<'a> {
+  pub fn new(source: &'a [u8]) -> Self {
+    Self {
+      table: &TABLE,
+      source,
+      index: 0,
+      flags: 2,
+      state: 0,
+      count: 0,
     }
-    ccccc = c;
+  }
+
+  #[inline(never)]
+  pub fn next(&mut self) -> Option<&'a [u8]> {
+    let table = self.table;
+    let source = self.source;
+    let mut i = self.index;
+    let mut u = self.flags;
+    let mut s = self.state;
+    let mut n = self.count;
+    let token =
+      loop {
+        let c =
+          if i < source.len() {
+            source[i]
+          } else if i == source.len() {
+            0
+          } else {
+            break None;
+          };
+        let t = table[c as usize];
+        let p = u & 1;
+        i = i + 1;
+        u = t.1.wrapping_shr(s as u32);
+        s = t.0.wrapping_shr(s as u32);
+        n = n + p as usize;
+        if (p != 0) & (u & 2 != 0) {
+          let a = i - 1 - (n - self.count);
+          let b = i - 1;
+          break Some(unsafe { source.get_unchecked(a .. b) });
+        }
+      };
+    self.index = i;
+    self.flags = u;
+    self.state = s;
+    self.count = n;
+    token
   }
 }
 
