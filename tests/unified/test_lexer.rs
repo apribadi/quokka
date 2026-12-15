@@ -36,6 +36,7 @@ fn test_scan() {
       a,b,c
       foo.bar.baz
       foo:bar:baz
+      foo/bar/baz
       \\\
       \foo
       \(x) ; foo\
@@ -93,6 +94,11 @@ fn test_scan() {
       «:» Colon true
       «bar» Symbol true
       «:» Colon true
+      «baz» Symbol true
+      «foo» Symbol false
+      «/» Div true
+      «bar» Symbol true
+      «/» Div true
       «baz» Symbol true
       «\» Backslash false
       «\» Backslash true
@@ -167,5 +173,33 @@ fn test_scan() {
       «)» RParen true
       «}» RBrace false
       «}» RBrace false
+  "#]].assert_eq(o.drain(..).as_str());
+}
+
+#[test]
+fn test_eof() {
+  let mut o = String::new();
+
+  dump(&mut o, br#"foo bar "baz"#);
+
+  expect_test::expect![[r#"
+      «foo» Symbol false
+      «bar» Symbol false
+      «"baz» Error false
+  "#]].assert_eq(o.drain(..).as_str());
+
+  dump(&mut o, br#"foo bar "baz\"#);
+
+  expect_test::expect![[r#"
+      «foo» Symbol false
+      «bar» Symbol false
+      «"baz\» Error false
+  "#]].assert_eq(o.drain(..).as_str());
+
+  dump(&mut o, br#"foo bar ;"#);
+
+  expect_test::expect![[r#"
+      «foo» Symbol false
+      «bar» Symbol false
   "#]].assert_eq(o.drain(..).as_str());
 }

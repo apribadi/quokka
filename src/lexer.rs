@@ -49,8 +49,17 @@ impl<'a> Lexer<'a> {
           if index < source.len() {
             source[index]
           } else if index == source.len() {
-            0
+            0x0a // newline
+          } else if count > self.count {
+            // incomplete token (e.g. quote)
+            debug_assert!(index == source.len() + 1);
+            let a = index - 1 - (count - self.count);
+            let b = index - 1;
+            is_attached = a + 1 == self.index;
+            span = unsafe { source.get_unchecked(a .. b) };
+            break Token::Error;
           } else {
+            debug_assert!(index == source.len() + 1);
             is_attached = false;
             span = &[];
             break Token::Eof;
@@ -62,8 +71,7 @@ impl<'a> Lexer<'a> {
         state = entry.0.wrapping_shr(state as u32);
         count = count + (prev_flags & 1) as usize;
         if (prev_flags & 1 != 0) & (flags & 2 != 0) {
-          let k = count - self.count;
-          let a = index - 1 - k;
+          let a = index - 1 - (count - self.count);
           let b = index - 1;
           is_attached = a + 1 == self.index;
           span = unsafe { source.get_unchecked(a .. b) };
