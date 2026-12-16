@@ -2,8 +2,6 @@ use crate::token::Token;
 use std::mem::transmute;
 
 pub struct Lexer<'a> {
-  transition: &'static [(u64, u64); 256],
-  classify: &'static [unsafe fn(&[u8]) -> Token; 8],
   source: &'a [u8],
   index: usize,
   flags: u64,
@@ -11,13 +9,13 @@ pub struct Lexer<'a> {
   count: usize,
   is_attached: bool,
   span: &'a [u8],
+  transition: &'static [(u64, u64); 256],
+  classify: &'static [unsafe fn(&[u8]) -> Token; 8],
 }
 
 impl<'a> Lexer<'a> {
   pub fn new(source: &'a [u8]) -> Self {
     Self {
-      transition: &TRANSITION,
-      classify: &CLASSIFY,
       source,
       index: 0,
       flags: 2,
@@ -25,6 +23,8 @@ impl<'a> Lexer<'a> {
       count: 0,
       is_attached: false,
       span: &[],
+      transition: &TRANSITION,
+      classify: &CLASSIFY,
     }
   }
 
@@ -37,52 +37,52 @@ impl<'a> Lexer<'a> {
   }
 
   pub fn next(&mut self) -> Token {
-    let transition = self.transition;
     let source = self.source;
-    let mut index = self.index;
-    let mut flags = self.flags;
-    let mut state = self.state;
-    let mut count = self.count;
+    let transition = self.transition;
+    let classify = self.classify;
+    let mut i = self.index;
+    let mut v = self.flags;
+    let mut s = self.state;
+    let mut n = self.count;
     loop {
       let c =
-        if index < source.len() {
-          source[index]
-        } else if index == source.len() {
+        if i < source.len() {
+          source[i]
+        } else if i == source.len() {
           0x0a // newline
         } else {
-          debug_assert!(index == source.len() + 1);
-          let a = index - 1 - (count - self.count);
-          let b = index - 1;
+          debug_assert!(i == source.len() + 1);
+          let a = i - 1 - (n - self.count);
+          let b = i - 1;
+          let t = if n > self.count { Token::Error } else { Token::Eof };
           let is_attached = a + 1 == self.index;
           let span = unsafe { source.get_unchecked(a .. b) };
-          // incomplete token?
-          let tok = if count > self.count { Token::Error } else { Token::Eof };
-          self.index = index;
-          self.flags = flags;
-          self.state = state;
-          self.count = count;
+          self.index = i;
+          self.flags = v;
+          self.state = s;
+          self.count = n;
           self.is_attached = is_attached;
           self.span = span;
-          return tok;
+          return t;
         };
       let e = transition[c as usize];
-      let u = flags;
-      index = index + 1;
-      flags = e.1.wrapping_shr(state as u32);
-      state = e.0.wrapping_shr(state as u32);
-      count = count + (u & 1) as usize;
-      if ((u & 1) != 0) & (flags & 2 != 0) {
-        let a = index - 1 - (count - self.count);
-        let b = index - 1;
+      let u = v;
+      i = i + 1;
+      v = e.1.wrapping_shr(s as u32);
+      s = e.0.wrapping_shr(s as u32);
+      n = n + (u & 1) as usize;
+      if ((u & 1) != 0) & (v & 2 != 0) {
+        let a = i - 1 - (n - self.count);
+        let b = i - 1;
         let is_attached = a + 1 == self.index;
         let span = unsafe { source.get_unchecked(a .. b) };
-        let f = self.classify[((u >> 2) & 0x07) as usize];
-        self.index = index;
-        self.flags = flags;
-        self.state = state;
-        self.count = count;
+        self.index = i;
+        self.flags = v;
+        self.state = s;
+        self.count = n;
         self.is_attached = is_attached;
         self.span = span;
+        let f = classify[((u >> 2) & 0x07) as usize];
         return unsafe { f(span) };
       }
     }
@@ -144,6 +144,7 @@ fn classify_4(span: &[u8]) -> Token {
 }
 
 fn classify_5(_: &[u8]) -> Token {
+  // TODO: rescan for more fine grained classification
   Token::Num
 }
 
@@ -177,7 +178,7 @@ const D: u8 = 13;
 // const E: u8 = 14;
 // const F: u8 = 15;
 
-// BYTE GROUP
+// GROUP
 //
 // 0 - illegal
 // 1 - space        HT SP
@@ -215,7 +216,7 @@ const D: u8 = 13;
 
 // KIND
 // 0 - illegal
-// 1 - punctuation / 1 character operator
+// 1 - punctuation / 1-character operator
 // 2 - dots
 // 3 - colon
 // 4 - symbol

@@ -2,7 +2,7 @@ use crate::prelude::*;
 use quokka::lexer::Lexer;
 use quokka::token::Token;
 
-fn dump(o: &mut String, source: &[u8]) {
+fn scan(o: &mut String, source: &[u8]) {
   let mut t = Lexer::new(source);
   loop {
     let token = t.next();
@@ -48,7 +48,7 @@ fn test_scan() {
       "foo\\"
       "foo\"".len"#;
 
-  dump(&mut o, source);
+  scan(&mut o, source);
 
   expect_test::expect![[r#"
       «;» Semi false
@@ -140,7 +140,7 @@ fn test_scan() {
     }
     "#;
 
-  dump(&mut o, source);
+  scan(&mut o, source);
 
   expect_test::expect![[r#"
       «fun» Fun false
@@ -185,7 +185,34 @@ fn test_scan() {
 fn test_eof() {
   let mut o = String::new();
 
-  dump(&mut o, br#"foo bar "baz"#);
+  scan(&mut o, br#""#);
+
+  expect_test::expect![[r#"
+      «» Eof false
+  "#]].assert_eq(o.drain(..).as_str());
+
+  scan(&mut o, br#"#"#);
+
+  expect_test::expect![[r#"
+      «» Eof false
+  "#]].assert_eq(o.drain(..).as_str());
+
+  scan(&mut o, br#"1"#);
+
+  expect_test::expect![[r#"
+      «1» Num false
+      «» Eof true
+  "#]].assert_eq(o.drain(..).as_str());
+
+  scan(&mut o, br#"foo bar"#);
+
+  expect_test::expect![[r#"
+      «foo» Symbol false
+      «bar» Symbol false
+      «» Eof true
+  "#]].assert_eq(o.drain(..).as_str());
+
+  scan(&mut o, br#"foo bar "baz"#);
 
   expect_test::expect![[r#"
       «foo» Symbol false
@@ -194,20 +221,12 @@ fn test_eof() {
       «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
-  dump(&mut o, br#"foo bar "baz\"#);
+  scan(&mut o, br#"foo bar "baz\"#);
 
   expect_test::expect![[r#"
       «foo» Symbol false
       «bar» Symbol false
       «"baz\» Error false
       «» Eof true
-  "#]].assert_eq(o.drain(..).as_str());
-
-  dump(&mut o, br#"foo bar #"#);
-
-  expect_test::expect![[r#"
-      «foo» Symbol false
-      «bar» Symbol false
-      «» Eof false
   "#]].assert_eq(o.drain(..).as_str());
 }
