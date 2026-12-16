@@ -19,6 +19,7 @@ fn test_scan() {
 
   let source =
     br#"
+      ;;;
       app1(f)
       * /
       +++++ foo 100 +100 -=
@@ -26,7 +27,7 @@ fn test_scan() {
       only-kebob-case
       _``'
       asdf@@@
-      @@123 ; blah blah
+      @@123 # blah blah
       000
       0.0.0.0
       +0.0.0.0
@@ -39,7 +40,7 @@ fn test_scan() {
       foo/bar/baz
       \\\
       \foo
-      \(x) ; foo\
+      \(x) # foo\
       0foo.bar
       0foo:bar
       a0.b
@@ -50,6 +51,9 @@ fn test_scan() {
   dump(&mut o, source);
 
   expect_test::expect![[r#"
+      «;» Semi false
+      «;» Semi true
+      «;» Semi true
       «app1» Symbol false
       «(» LParen true
       «f» Symbol true
@@ -62,9 +66,9 @@ fn test_scan() {
       «+100» Num false
       «-=» SubEqual false
       «...» DotDotDot false
-      «::» ColonColon true
+      «::» ColCol true
       «...» DotDotDot true
-      «::» ColonColon true
+      «::» ColCol true
       «only-kebob-case» Symbol false
       «_» Underscore false
       «`» Backtick true
@@ -129,7 +133,7 @@ fn test_scan() {
     br#"
     fun fib(n) {
       if (n <= 2) {
-        return n ; blah
+        return n # blah
       } else {
         return fib(n - 1) + fib(n - 2)
       }
@@ -199,7 +203,7 @@ fn test_eof() {
       «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
-  dump(&mut o, br#"foo bar ;"#);
+  dump(&mut o, br#"foo bar #"#);
 
   expect_test::expect![[r#"
       «foo» Symbol false

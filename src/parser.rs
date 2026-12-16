@@ -441,6 +441,9 @@ impl<'a> Parser<'a> {
 
     while self.token() != stop {
       match self.token() {
+      | Token::Semi => {
+        self.next();
+      }
       | Token::Break => {
         self.next();
         let n_args = self.parse_expr_list(stop);

@@ -2,7 +2,8 @@ use crate::token::Token;
 use std::mem::transmute;
 
 pub struct Lexer<'a> {
-  table: &'static [(u64, u64); 256],
+  transition: &'static [(u64, u64); 256],
+  classify: &'static [unsafe fn(&[u8]) -> Token; 8],
   source: &'a [u8],
   index: usize,
   flags: u64,
@@ -15,7 +16,8 @@ pub struct Lexer<'a> {
 impl<'a> Lexer<'a> {
   pub fn new(source: &'a [u8]) -> Self {
     Self {
-      table: &TABLE,
+      transition: &TRANSITION,
+      classify: &CLASSIFY,
       source,
       index: 0,
       flags: 2,
@@ -35,113 +37,134 @@ impl<'a> Lexer<'a> {
   }
 
   pub fn next(&mut self) -> Token {
-    let table = self.table;
+    let transition = self.transition;
     let source = self.source;
     let mut index = self.index;
     let mut flags = self.flags;
     let mut state = self.state;
     let mut count = self.count;
-    let is_attached;
-    let span: &'a [u8];
-    let token =
-      loop {
-        let c =
-          if index < source.len() {
-            source[index]
-          } else if index == source.len() {
-            0x0a // newline
-          } else {
-            debug_assert!(index == source.len() + 1);
-            let a = index - 1 - (count - self.count);
-            let b = index - 1;
-            is_attached = a + 1 == self.index;
-            span = unsafe { source.get_unchecked(a .. b) };
-            if count > self.count {
-              break Token::Error; // incomplete token (e.g. quote)
-            } else {
-              break Token::Eof;
-            }
-          };
-        let entry = table[c as usize];
-        let u = flags & 1;
-        let prev_flags = flags;
-        index = index + 1;
-        flags = entry.1.wrapping_shr(state as u32);
-        state = entry.0.wrapping_shr(state as u32);
-        count = count + u as usize;
-        if (u != 0) & (flags & 2 != 0) {
+    loop {
+      let c =
+        if index < source.len() {
+          source[index]
+        } else if index == source.len() {
+          0x0a // newline
+        } else {
+          debug_assert!(index == source.len() + 1);
           let a = index - 1 - (count - self.count);
           let b = index - 1;
-          is_attached = a + 1 == self.index;
-          span = unsafe { source.get_unchecked(a .. b) };
-          break classify(prev_flags, span);
-        }
-      };
-    self.index = index;
-    self.flags = flags;
-    self.state = state;
-    self.count = count;
-    self.is_attached = is_attached;
-    self.span = span;
-    token
+          let is_attached = a + 1 == self.index;
+          let span = unsafe { source.get_unchecked(a .. b) };
+          // incomplete token?
+          let tok = if count > self.count { Token::Error } else { Token::Eof };
+          self.index = index;
+          self.flags = flags;
+          self.state = state;
+          self.count = count;
+          self.is_attached = is_attached;
+          self.span = span;
+          return tok;
+        };
+      let e = transition[c as usize];
+      let u = flags;
+      index = index + 1;
+      flags = e.1.wrapping_shr(state as u32);
+      state = e.0.wrapping_shr(state as u32);
+      count = count + (u & 1) as usize;
+      if ((u & 1) != 0) & (flags & 2 != 0) {
+        let a = index - 1 - (count - self.count);
+        let b = index - 1;
+        let is_attached = a + 1 == self.index;
+        let span = unsafe { source.get_unchecked(a .. b) };
+        let f = self.classify[((u >> 2) & 0x07) as usize];
+        self.index = index;
+        self.flags = flags;
+        self.state = state;
+        self.count = count;
+        self.is_attached = is_attached;
+        self.span = span;
+        return unsafe { f(span) };
+      }
+    }
   }
 }
 
-#[inline(never)]
-fn classify(flags: u64, span: &[u8]) -> Token {
-  match (flags >> 2) & 0xf {
-  | 1 =>
-    unsafe { transmute::<u8, Token>(*span.get_unchecked(0)) },
-  | 2 =>
-    match span.len() {
-    | 3 => Token::DotDotDot,
-    | _ => Token::Error,
-    },
-  | 3 =>
-    match span.len() {
-    | 2 => Token::ColonColon,
-    | _ => Token::Error,
-    },
-  | 4 =>
-    match span {
-    | b"break" => Token::Break,
-    | b"continue" => Token::Continue,
-    | b"do" => Token::Do,
-    | b"elif" => Token::Elif,
-    | b"else" => Token::Else,
-    | b"false" => Token::False,
-    | b"for" => Token::For,
-    | b"fun" => Token::Fun,
-    | b"if" => Token::If,
-    | b"let" => Token::Let,
-    | b"loop" => Token::Loop,
-    | b"mut" => Token::Mut,
-    | b"return" => Token::Return,
-    | b"true" => Token::True,
-    | b"while" => Token::While,
-    | _ => Token::Symbol,
-    },
-  | 5 =>
-    Token::Num,
-  | 6 =>
-    match span {
-    | b"==" => Token::CmpEq,
-    | b">=" => Token::CmpGe,
-    | b"<=" => Token::CmpLe,
-    | b"!=" => Token::CmpNe,
-    | b"<<" => Token::Shl,
-    | b">>" => Token::Shr,
-    | b"+=" => Token::AddEqual,
-    | b"-=" => Token::SubEqual,
-    | b"&&" => Token::ShortCircuitAnd,
-    | b"||" => Token::ShortCircuitOr,
-    | _ => Token::Error,
-    },
-  | 7 =>
-    Token::Quote,
-  | _ =>
-    Token::Error,
+static CLASSIFY: [unsafe fn(&[u8]) -> Token; 8] = [
+  classify_0,
+  classify_1,
+  classify_2,
+  classify_3,
+  classify_4,
+  classify_5,
+  classify_6,
+  classify_7,
+];
+
+fn classify_0(_: &[u8]) -> Token {
+  Token::Error
+}
+
+unsafe fn classify_1(span: &[u8]) -> Token {
+  unsafe { transmute::<u8, Token>(*span.get_unchecked(0)) }
+}
+
+fn classify_2(span: &[u8]) -> Token {
+  match span.len() {
+  | 3 => Token::DotDotDot,
+  | _ => Token::Error,
   }
+}
+
+fn classify_3(span: &[u8]) -> Token {
+  match span.len() {
+  | 2 => Token::ColCol,
+  | _ => Token::Error,
+  }
+}
+
+fn classify_4(span: &[u8]) -> Token {
+  match span {
+  | b"break" => Token::Break,
+  | b"continue" => Token::Continue,
+  | b"do" => Token::Do,
+  | b"elif" => Token::Elif,
+  | b"else" => Token::Else,
+  | b"false" => Token::False,
+  | b"for" => Token::For,
+  | b"fun" => Token::Fun,
+  | b"if" => Token::If,
+  | b"let" => Token::Let,
+  | b"loop" => Token::Loop,
+  | b"mut" => Token::Mut,
+  | b"return" => Token::Return,
+  | b"true" => Token::True,
+  | b"while" => Token::While,
+  | _ => Token::Symbol,
+  }
+}
+
+fn classify_5(_: &[u8]) -> Token {
+  Token::Num
+}
+
+fn classify_6(span: &[u8]) -> Token {
+  match span {
+  | b"==" => Token::CmpEq,
+  | b">=" => Token::CmpGe,
+  | b"<=" => Token::CmpLe,
+  | b"!=" => Token::CmpNe,
+  | b"<<" => Token::Shl,
+  | b">>" => Token::Shr,
+  | b"+=" => Token::AddEqual,
+  | b"-=" => Token::SubEqual,
+  | b"&&" => Token::ShortCircuitAnd,
+  | b"||" => Token::ShortCircuitOr,
+  | _ => Token::Error,
+  }
+}
+
+fn classify_7(_: &[u8]) -> Token {
+  Token::Quote
 }
 
 const NUM_STATES: usize = 11;
@@ -159,15 +182,15 @@ const D: u8 = 13;
 // 0 - illegal
 // 1 - space        HT SP
 // 2 - newline      LF
-// 3 - semicolon    ;
-// 4 - punctuation  ' ( ) , / [ ] ` { }
+// 3 - hash         #
+// 4 - punctuation  ' ( ) , / ; [ ] ` { }
 // 5 - dot          .
 // 6 - colon        :
 // 7 - plus         +
 // 8 - hyphen       -
 // 9 - digit        0 1 2 3 4 5 6 7 8 9
 // A - letter       A Z a z
-// B - operator     ! # $ % & * < = > ? @ ^ _ | ~
+// B - operator     ! $ % & * < = > ? @ ^ _ | ~
 // C - quote        "
 // D - backslash    \
 
@@ -203,8 +226,8 @@ const D: u8 = 13;
 static GROUP: [u8; 256] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  1, B, C, B, B, B, B, 4, 4, 4, B, 7, 4, 8, 5, 4,
-  9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 6, 3, B, B, B, B,
+  1, B, C, 3, B, B, B, 4, 4, 4, B, 7, 4, 8, 5, 4,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 6, 4, B, B, B, B,
   B, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
   A, A, A, A, A, A, A, A, A, A, A, 4, D, 4, B, B,
   4, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
@@ -225,7 +248,7 @@ static STEP: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [2, 1, 2, 3, 2, 2, 2, 2, 2, 2, 1], // illegal
   [0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 1], // space
   [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1], // newline
-  [3, 1, 3, 3, 3, 3, 3, 3, 3, 3, 1], // semicolon
+  [3, 1, 3, 3, 3, 3, 3, 3, 3, 3, 1], // hash
   [0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 1], // punctuation
   [5, 1, 5, 3, 5, 5, 5, 5, 8, 5, 1], // dot
   [6, 1, 6, 3, 6, 6, 6, 6, 6, 6, 1], // colon
@@ -243,7 +266,7 @@ static FLAG: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [3, 1, 1, 2, 3, 3, 3, 3, 3, 3, 1], // illegal
   [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // space
   [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // newline
-  [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // semicolon
+  [2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1], // hash
   [3, 1, 3, 2, 3, 3, 3, 3, 3, 3, 1], // punctuation
   [3, 1, 3, 2, 3, 1, 3, 3, 1, 3, 1], // dot
   [3, 1, 3, 2, 3, 3, 1, 3, 3, 3, 1], // colon
@@ -261,7 +284,7 @@ static KIND: [[u8; NUM_STATES]; NUM_GROUPS] = [
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // illegal
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // space
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // newline
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // semicolon
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // hash
   [1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0], // punctuation
   [1, 0, 1, 0, 1, 2, 1, 1, 5, 1, 0], // dot
   [1, 0, 1, 0, 1, 1, 3, 1, 1, 1, 0], // colon
@@ -292,7 +315,7 @@ const fn init(table: &mut [(u64, u64); 256]) {
   }
 }
 
-static TABLE: [(u64, u64); 256] = {
+static TRANSITION: [(u64, u64); 256] = {
   let mut table = [(0, 0); 256];
   init(&mut table);
   table

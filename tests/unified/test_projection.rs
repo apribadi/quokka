@@ -8,7 +8,7 @@ fn test_projection() {
     &mut out,
     "
     fun foo(x) {
-      ; x.a.b[1].c-c-c(2, 3)
+      # x.a.b[1].c-c-c(2, 3)
       x[1](2, 3)
     }
     ",

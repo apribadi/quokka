@@ -6,7 +6,6 @@
 #[repr(u8)]
 pub enum Token {
   Not        = 0x21, // !
-  Hash       = 0x23, // #
   Dollar     = 0x24, // $
   Rem        = 0x25, // %
   BitAnd     = 0x26, // &
@@ -20,6 +19,7 @@ pub enum Token {
   Dot        = 0x2e, // .
   Div        = 0x2f, // /
   Colon      = 0x3a, // :
+  Semi       = 0x3b, // ;
   CmpLt      = 0x3c, // <
   Equal      = 0x3d, // =
   CmpGt      = 0x3e, // >
@@ -43,7 +43,7 @@ pub enum Token {
   CmpLe,             // <=
   CmpNe,             // !=
   DotDotDot,         // ...
-  ColonColon,        // ::
+  ColCol,            // ::
   Shl,               // <<
   ShortCircuitAnd,   // &&
   ShortCircuitOr,    // ||
