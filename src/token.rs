@@ -35,8 +35,8 @@ pub enum Token {
   BitOr      = 0x7c, // |
   RBrace     = 0x7d, // }
   Tilde      = 0x7e, // ~
-  Eof        = 0xa0,
-  Error,
+  Eof        = 0x00,
+  Error      = 0xa0,
   AddEqual,          // +=
   CmpEq,             // ==
   CmpGe,             // >=

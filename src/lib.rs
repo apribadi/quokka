@@ -1,16 +1,16 @@
 pub mod ast;
 pub mod compile_0;
-pub mod lexer;
-pub mod parser;
+pub mod parse;
 pub mod prelude;
 pub mod primop;
+pub mod scan;
 pub mod simplify_0;
 pub mod ssa_0; // untyped
 pub mod ssa_1; // polymorphic
 pub mod symbol;
 pub mod token;
-pub mod typecheck;
 pub mod type_;
+pub mod typecheck;
 pub mod unionfind;
 
 // syntax ideas - use something in { :, @, ` } to denote symbol/label ?

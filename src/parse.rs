@@ -8,7 +8,7 @@ use crate::ast::Op1;
 use crate::ast::Op2;
 use crate::ast::Stmt;
 use crate::ast::Module;
-use crate::lexer::Lexer;
+use crate::scan::Lexer;
 use crate::prelude::*;
 use crate::symbol::Symbol;
 use crate::symbol::SymbolTable;

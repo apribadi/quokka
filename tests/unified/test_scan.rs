@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use quokka::lexer::Lexer;
+use quokka::scan::Lexer;
 use quokka::token::Token;
 
 fn scan(o: &mut String, source: &[u8]) {
