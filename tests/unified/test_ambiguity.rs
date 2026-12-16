@@ -16,13 +16,13 @@ fn test_ambiguity() {
 
   expect![[r#"
       ; foo : ∀ '0 . fun('0, i64, i64) -> (i64)
-      %0 LABEL ['0, i64, i64] [i64]
-      %1 = POP 0 : '0
-      %2 = POP 1 : i64
-      %3 = POP 2 : i64
-      %4 = OP2 %3 + %2 : add.i64 i64
-      %5 = OP1 - %4 : neg.i64 i64
-      %6 PUT 0 %5
-      %7 RET
+      %0 label ['0, i64, i64] [i64]
+      %1 = pop 0 : '0
+      %2 = pop 1 : i64
+      %3 = pop 2 : i64
+      %4 = %3 + %2 : add.i64 i64
+      %5 = - %4 : neg.i64 i64
+      %6 put 0 %5
+      %7 ret
   "#]].assert_eq(out.drain(..).as_ref());
 }

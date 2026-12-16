@@ -5,11 +5,15 @@ use quokka::token::Token;
 fn scan(o: &mut String, source: &[u8]) {
   let mut t = Lexer::new(source);
   loop {
-    let token = t.next();
-    let is_attached = t.is_attached();
-    let span = t.span();
-    write!(o, "«{}» {:?} {}\n", str::from_utf8(span).unwrap(), token, is_attached);
-    if token == Token::Eof { break; }
+    let tok = t.next();
+    write!(
+        o,
+        "«{}» {:?} {}\n",
+        str::from_utf8(t.span()).unwrap(),
+        tok,
+        t.is_attached()
+      );
+    if tok == Token::Eof { break; }
   }
 }
 

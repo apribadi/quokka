@@ -16,27 +16,27 @@ fn test_loop() {
 
   expect![[r#"
       ; foo : fun() -> (i64)
-      %0 LABEL [] [i64]
-      %1 = CONST-I64 1 : i64
-      %2 PUT 0 %1
-      %3 RET
+      %0 label [] [i64]
+      %1 = const-i64 1 : i64
+      %2 put 0 %1
+      %3 ret
       ; bar : ∀ '0 . fun() -> '0
-      %4 LABEL [] []
-      %5 JUMP ==> %6
-      %6 LABEL [] []
-      %7 JUMP ==> %6
+      %4 label [] []
+      %5 jump ==> %6
+      %6 label [] []
+      %7 jump ==> %6
       ; baz : fun() -> (i64)
-      %8 LABEL [] [i64]
-      %9 = CONST-I64 1 : i64
-      %10 PUT 0 %9
-      %11 RET
+      %8 label [] [i64]
+      %9 = const-i64 1 : i64
+      %10 put 0 %9
+      %11 ret
       ; qux : fun() -> (i64)
-      %12 LABEL [] [i64]
-      %13 = CONST-I64 1 : i64
-      %14 = CONST-I64 2 : i64
-      %15 = OP2 %13 + %14 : add.i64 i64
-      %16 PUT 0 %15
-      %17 RET
+      %12 label [] [i64]
+      %13 = const-i64 1 : i64
+      %14 = const-i64 2 : i64
+      %15 = %13 + %14 : add.i64 i64
+      %16 put 0 %15
+      %17 ret
   "#]].assert_eq(out.drain(..).as_ref());
 }
 
@@ -64,9 +64,9 @@ fn test_loop_nest() {
 
   expect![[r#"
       ; foo : ∀ '0 . fun('0) -> ('0)
-      %0 LABEL ['0] ['0]
-      %1 = POP 0 : '0
-      %2 PUT 0 %1
-      %3 RET
+      %0 label ['0] ['0]
+      %1 = pop 0 : '0
+      %2 put 0 %1
+      %3 ret
   "#]].assert_eq(out.drain(..).as_ref());
 }

@@ -18,21 +18,21 @@ fn test_dead_code() {
 
   expect![[r#"
       ; foo : fun(bool) -> (i64)
-      %0 LABEL [bool] []
-      %1 = POP 0 : bool
-      %2 COND %1 ==> %7 %3
-      %3 LABEL [] [i64]
-      %4 = CONST-I64 1 : i64
-      %5 PUT 0 %4
-      %6 RET
-      %7 LABEL [] [i64]
-      %8 = CONST-I64 2 : i64
-      %9 PUT 0 %8
-      %10 RET
+      %0 label [bool] []
+      %1 = pop 0 : bool
+      %2 cond %1 ==> %7 %3
+      %3 label [] [i64]
+      %4 = const-i64 1 : i64
+      %5 put 0 %4
+      %6 ret
+      %7 label [] [i64]
+      %8 = const-i64 2 : i64
+      %9 put 0 %8
+      %10 ret
       ; one : fun() -> (i64)
-      %11 LABEL [] [i64]
-      %12 = CONST-I64 1 : i64
-      %13 PUT 0 %12
-      %14 RET
+      %11 label [] [i64]
+      %12 = const-i64 1 : i64
+      %13 put 0 %12
+      %14 ret
   "#]].assert_eq(out.drain(..).as_ref());
 }

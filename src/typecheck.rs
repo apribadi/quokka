@@ -632,21 +632,21 @@ impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> 
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     match self {
     | &Self::Label(ref a, ref b) =>
-      write!(f, "LABEL [{}] [{}]", CommaSeparatedList(a), CommaSeparatedList(b)),
+      write!(f, "label [{}] [{}]", CommaSeparatedList(a), CommaSeparatedList(b)),
     | &Self::Pop(i, ref t) =>
-      write!(f, "= POP {} : {}", i, t),
+      write!(f, "= pop {} : {}", i, t),
     | &Self::Put(i, x) =>
-      write!(f, "PUT {} %{}", i, x),
+      write!(f, "put {} %{}", i, x),
     | &Self::Instantiate(s, ref t) =>
-      write!(f, "= INSTANTIATE {} : {}", s, t),
+      write!(f, "= instantiate «{}» : {}", s, t),
     | &Self::ConstBool(p, ref t) =>
-      write!(f, "= CONST-BOOL {} : {}", p, t),
+      write!(f, "= const-bool {} : {}", p, t),
     | &Self::ConstF64(n, ref t) =>
-      write!(f, "= CONST-F64 {} : {}", n, t),
+      write!(f, "= const-f64 {} : {}", n, t),
     | &Self::ConstI64(n, ref t) =>
-      write!(f, "= CONST-I64 {} : {}", n, t),
+      write!(f, "= const-i64 {} : {}", n, t),
     | &Self::DefLocal(x, ref t) =>
-      write!(f, "= DEF-LOCAL %{} : Local {}", x, t),
+      write!(f, "= def-local %{} : Local {}", x, t),
     | &Self::GetLocal(v, ref t) =>
       write!(f, "= [ %{} ] : {}", v, t),
     | &Self::SetLocal(v, x) =>
@@ -660,25 +660,25 @@ impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> 
     | &Self::SetIndex(x, y, z) =>
       write!(f, "%{} [ %{} ] <- %{}", x, y, z),
     | &Self::Cmp(op, x, y, primop, ref t) =>
-      write!(f, "= CMP %{} {} %{} : {} {}", x, op, y, primop, t),
+      write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
     | &Self::Not(x, ref t) =>
-      write!(f, "= NOT %{} : {}", x, t),
+      write!(f, "= not %{} : {}", x, t),
     | &Self::Op1(op, x, primop, ref t) =>
-      write!(f, "= OP1 {} %{} : {} {}", op, x, primop, t),
+      write!(f, "= {} %{} : {} {}", op, x, primop, t),
     | &Self::Op2(op, x, y, primop, ref t) =>
-      write!(f, "= OP2 %{} {} %{} : {} {}", x, op, y, primop, t),
+      write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
     | &Self::Jump(a) =>
-      write!(f, "JUMP ==> %{}", a),
+      write!(f, "jump ==> %{}", a),
     | &Self::Cond(x, a, b) =>
-      write!(f, "COND %{} ==> %{} %{}", x, a, b),
+      write!(f, "cond %{} ==> %{} %{}", x, a, b),
     | &Self::Call(x, a) =>
-      write!(f, "CALL %{} ==> %{}", x, a),
+      write!(f, "call %{} ==> %{}", x, a),
     | &Self::TailCall(x) =>
-      write!(f, "TAIL-CALL %{}", x),
+      write!(f, "tail-call %{}", x),
     | &Self::Ret =>
-      write!(f, "RET"),
+      write!(f, "ret"),
     | &Self::Fail =>
-      write!(f, "==> FAIL"),
+      write!(f, "==> fail"),
     }
   }
 }
