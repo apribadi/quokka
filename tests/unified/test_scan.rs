@@ -4,6 +4,7 @@ use quokka::token::Token;
 
 fn scan(o: &mut String, source: &[u8]) {
   let mut t = Lexer::new(source);
+  let mut k = 0;
   loop {
     let tok = t.next();
     write!(
@@ -13,7 +14,7 @@ fn scan(o: &mut String, source: &[u8]) {
         tok,
         t.is_attached()
       );
-    if tok == Token::Eof { break; }
+    if tok == Token::Eof { k += 1; if k == 3 { break; } }
   }
 }
 
@@ -131,6 +132,8 @@ fn test_scan() {
       «.» Dot true
       «len» Symbol true
       «» Eof true
+      «» Eof true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   let source =
@@ -182,6 +185,8 @@ fn test_scan() {
       «}» RBrace false
       «}» RBrace false
       «» Eof false
+      «» Eof true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 }
 
@@ -193,18 +198,24 @@ fn test_eof() {
 
   expect_test::expect![[r#"
       «» Eof false
+      «» Eof true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   scan(&mut o, br#"#"#);
 
   expect_test::expect![[r#"
       «» Eof false
+      «» Eof true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
   scan(&mut o, br#"1"#);
 
   expect_test::expect![[r#"
       «1» Num false
+      «» Eof true
+      «» Eof true
       «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
@@ -213,6 +224,8 @@ fn test_eof() {
   expect_test::expect![[r#"
       «foo» Symbol false
       «bar» Symbol false
+      «» Eof true
+      «» Eof true
       «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
@@ -223,14 +236,18 @@ fn test_eof() {
       «bar» Symbol false
       «"baz» Error false
       «» Eof true
+      «» Eof true
+      «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 
-  scan(&mut o, br#"foo bar "baz\"#);
+  scan(&mut o, br#"foo bar"baz\"#);
 
   expect_test::expect![[r#"
       «foo» Symbol false
       «bar» Symbol false
-      «"baz\» Error false
+      «"baz\» Error true
+      «» Eof true
+      «» Eof true
       «» Eof true
   "#]].assert_eq(o.drain(..).as_str());
 }

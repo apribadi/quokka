@@ -1,30 +1,29 @@
 use crate::token::Token;
 use std::mem::transmute;
+use std::hint::cold_path;
 
 pub struct Lexer<'a> {
   source: &'a [u8],
-  index: usize,
   flags: u64,
+  index: usize,
   state: u64,
   count: usize,
   is_attached: bool,
   span: &'a [u8],
-  transition: &'static [(u64, u64); 256],
-  classify: &'static [unsafe fn(&[u8]) -> Token; 8],
+  table: &'static ([(u64, u64); 256], [unsafe fn(&[u8]) -> Token; 8]),
 }
 
 impl<'a> Lexer<'a> {
   pub fn new(source: &'a [u8]) -> Self {
     Self {
       source,
+      flags: 0,
       index: 0,
-      flags: 2,
       state: 0,
       count: 0,
       is_attached: false,
       span: &[],
-      transition: &TRANSITION,
-      classify: &CLASSIFY,
+      table: &TABLE,
     }
   }
 
@@ -38,70 +37,54 @@ impl<'a> Lexer<'a> {
 
   pub fn next(&mut self) -> Token {
     let source = self.source;
-    let transition = self.transition;
-    let classify = self.classify;
-    let mut i = self.index;
+    let table = self.table;
     let mut v = self.flags;
+    let mut i = self.index;
     let mut s = self.state;
     let mut n = self.count;
+    let mut u = 0;
     loop {
       let c =
         if i < source.len() {
           source[i]
-        } else if i == source.len() {
-          0x0a // newline
         } else {
-          debug_assert!(i == source.len() + 1);
-          let a = i - 1 - (n - self.count);
-          let b = i - 1;
-          let t = if n > self.count { Token::Error } else { Token::Eof };
-          let is_attached = a + 1 == self.index;
-          let span = unsafe { source.get_unchecked(a .. b) };
-          self.index = i;
-          self.flags = v;
-          self.state = s;
-          self.count = n;
-          self.is_attached = is_attached;
-          self.span = span;
-          return t;
+          cold_path();
+          if i == source.len() {
+            0x0a // newline
+          } else {
+            break;
+          }
         };
-      let e = transition[c as usize];
-      let u = v;
+      let e = table.0[c as usize];
+      u = v;
       i = i + 1;
       v = e.1.wrapping_shr(s as u32);
       s = e.0.wrapping_shr(s as u32);
       n = n + (u & 1) as usize;
-      if ((u & 1) != 0) & (v & 2 != 0) {
-        let a = i - 1 - (n - self.count);
-        let b = i - 1;
-        let is_attached = a + 1 == self.index;
-        let span = unsafe { source.get_unchecked(a .. b) };
-        self.index = i;
-        self.flags = v;
-        self.state = s;
-        self.count = n;
-        self.is_attached = is_attached;
-        self.span = span;
-        let f = classify[((u >> 2) & 0x07) as usize];
-        return unsafe { f(span) };
+      if (u & 1) & (v >> 1) != 0 {
+        break;
       }
     }
+    let a = i - 1 - (n - self.count);
+    let b = i - 1;
+    let is_attached = a + 1 == self.index;
+    let span = unsafe { source.get_unchecked(a .. b) };
+    self.flags = v;
+    self.index = i;
+    self.state = s;
+    self.count = n;
+    self.is_attached = is_attached;
+    self.span = span;
+    let f = table.1[((u >> 2) & 0x07) as usize];
+    return unsafe { f(span) };
   }
 }
 
-static CLASSIFY: [unsafe fn(&[u8]) -> Token; 8] = [
-  classify_0,
-  classify_1,
-  classify_2,
-  classify_3,
-  classify_4,
-  classify_5,
-  classify_6,
-  classify_7,
-];
-
-fn classify_0(_: &[u8]) -> Token {
-  Token::Error
+fn classify_0(span: &[u8]) -> Token {
+  match span.len() {
+  | 0 => Token::Eof,
+  | _ => Token::Error,
+  }
 }
 
 unsafe fn classify_1(span: &[u8]) -> Token {
@@ -316,8 +299,16 @@ const fn init(table: &mut [(u64, u64); 256]) {
   }
 }
 
-static TRANSITION: [(u64, u64); 256] = {
+static TABLE: ([(u64, u64); 256], [unsafe fn(&[u8]) -> Token; 8]) = {
   let mut table = [(0, 0); 256];
   init(&mut table);
-  table
+  ( table,
+    [ classify_0,
+      classify_1,
+      classify_2,
+      classify_3,
+      classify_4,
+      classify_5,
+      classify_6,
+      classify_7, ] )
 };
