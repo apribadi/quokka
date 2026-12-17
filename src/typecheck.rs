@@ -19,6 +19,7 @@ pub fn typecheck(module: &Module)
   -> Result<(HashMap<Symbol, TypeScheme>, Box<[InstTyped<Type>]>), TypeError>
 {
   let mut global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
+  let mut module_environment: HashMap<Symbol, PartialTypeScheme> = HashMap::new();
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
   let mut solver = Solver::new();
 
@@ -102,8 +103,12 @@ pub fn typecheck(module: &Module)
       | &InstTyped::Instantiate(s, t) => {
         if let Some(&u) = letrec_environment.get(&s) {
           solver.unify(t, u);
-        } else if let Some(u) = global_environment.get(&s) {
+        } else if let Some(u) = module_environment.get(&s) {
           let u = solver.instantiate(u);
+          solver.unify(t, u);
+        } else if let Some(u) = global_environment.get(&s) {
+          // TODO: convert when constructing global enbironment
+          let u = solver.instantiate(&PartialTypeScheme::from(u));
           solver.unify(t, u);
         } else {
           // unbound variable
@@ -190,11 +195,9 @@ pub fn typecheck(module: &Module)
 
     solver.propagate();
 
-    for (&s, &t) in &letrec_environment {
-      let _ = global_environment.insert(s, solver.generalize(t)?);
+    for (s, t) in letrec_environment.drain() {
+      let _ = module_environment.insert(s, solver.generalize(t)?);
     }
-
-    letrec_environment.clear();
   }
 
   let code =
@@ -318,8 +321,56 @@ enum TypeState {
   Error,
   Fresh,
   Fun(Box<[TypeId]>, TypeId),
+  MonoType(TypeId),
   Tuple(Box<[TypeId]>),
   Var(usize),
+}
+
+enum PartialType {
+  Array(Box<PartialType>),
+  Atom(TypeAtom),
+  Fun(Box<[PartialType]>, PartialTypeTuple),
+  MonoType(TypeId),
+  Var(usize),
+}
+
+impl From<&Type> for PartialType {
+  fn from(t: &Type) -> PartialType {
+    match t {
+    | &Type::Array(ref a) =>
+      PartialType::Array(Box::new(PartialType::from(&**a))),
+    | &Type::Atom(t) =>
+      PartialType::Atom(t),
+    | &Type::Fun(ref a, ref b) =>
+      PartialType::Fun(list::map(a, |u| PartialType::from(u)), PartialTypeTuple::from(b)),
+    | &Type::Var(n) =>
+      PartialType::Var(n),
+    }
+  }
+}
+
+enum PartialTypeTuple {
+  Tuple(Box<[PartialType]>),
+  Var(usize),
+}
+
+impl From<&TypeTuple> for PartialTypeTuple {
+  fn from(t: &TypeTuple) -> PartialTypeTuple {
+    match t {
+    | &TypeTuple::Tuple(ref t) =>
+      PartialTypeTuple::Tuple(list::map(t, |u| PartialType::from(u))),
+    | &TypeTuple::Var(n) =>
+      PartialTypeTuple::Var(n),
+    }
+  }
+}
+
+struct PartialTypeScheme(usize, PartialType);
+
+impl From<&TypeScheme> for PartialTypeScheme {
+  fn from(t: &TypeScheme) -> PartialTypeScheme {
+    PartialTypeScheme(t.0, PartialType::from(&t.1))
+  }
 }
 
 pub struct Solver {
@@ -360,38 +411,41 @@ impl Solver {
     TypeId(self.find.push(TypeState::Tuple(t.into_iter().copied().collect())))
   }
 
-  fn instantiate(&mut self, t: &TypeScheme) -> TypeId {
+  fn instantiate(&mut self, t: &PartialTypeScheme) -> TypeId {
     let bound: Box<[TypeId]> = list::init(t.0, |_| self.fresh());
     self.instantiate_type(&bound, &t.1)
   }
 
-  fn instantiate_type(&mut self, bound: &[TypeId], t: &Type) -> TypeId {
+  fn instantiate_type(&mut self, bound: &[TypeId], t: &PartialType) -> TypeId {
     match t {
-    | &Type::Array(ref a) => {
+    | &PartialType::Array(ref a) => {
       let a = self.instantiate_type(bound, a);
       self.construct_array(a)
     }
-    | &Type::Atom(t) => {
+    | &PartialType::Atom(t) => {
       self.construct_atom(t)
     }
-    | &Type::Fun(ref a, ref b) => {
+    | &PartialType::Fun(ref a, ref b) => {
       let a = list::map(a, |u| self.instantiate_type(bound, u));
       let b = self.instantiate_tuple(bound, b);
       TypeId(self.find.push(TypeState::Fun(a, b)))
     }
-    | &Type::Var(t) => {
+    | &PartialType::MonoType(t) => {
+      t
+    }
+    | &PartialType::Var(t) => {
       bound[t]
     }
     }
   }
 
-  fn instantiate_tuple(&mut self, bound: &[TypeId], t: &TypeTuple) -> TypeId {
+  fn instantiate_tuple(&mut self, bound: &[TypeId], t: &PartialTypeTuple) -> TypeId {
     match t {
-    | &TypeTuple::Tuple(ref t) => {
+    | &PartialTypeTuple::Tuple(ref t) => {
       let t = list::map(t, |a| self.instantiate_type(bound, a));
       TypeId(self.find.push(TypeState::Tuple(t)))
     }
-    | &TypeTuple::Var(t) => {
+    | &PartialTypeTuple::Var(t) => {
       bound[t]
     }
     }
@@ -504,7 +558,7 @@ impl Solver {
     }
   }
 
-  fn generalize(&mut self, t: TypeId) -> Result<TypeScheme, TypeError> {
+  fn generalize(&mut self, t: TypeId) -> Result<PartialTypeScheme, TypeError> {
     // TODO: generalize each strongly connected component together
 
     // TODO: to handle recursive types, replace TypeState with a black-hole when
@@ -512,52 +566,55 @@ impl Solver {
 
     let mut count = 0;
     let t = self.generalize_type(&mut count, t)?;
-    Ok(TypeScheme(count, t))
+    Ok(PartialTypeScheme(count, t))
   }
 
-  fn generalize_type(&mut self, count: &mut usize, t: TypeId) -> Result<Type, TypeError> {
+  fn generalize_type(&mut self, count: &mut usize, t: TypeId) -> Result<PartialType, TypeError> {
     match &mut self.find[t.0] {
     | state @ &mut TypeState::Fresh => {
       let n = *count;
       *count += 1;
       *state = TypeState::Var(n);
-      Ok(Type::Var(n))
+      Ok(PartialType::Var(n))
     }
     | &mut TypeState::Array(a) =>
-      Ok(Type::Array(Box::new(self.generalize_type(count, a)?))),
+      Ok(PartialType::Array(Box::new(self.generalize_type(count, a)?))),
     | &mut TypeState::Atom(t) =>
-      Ok(Type::Atom(t)),
+      Ok(PartialType::Atom(t)),
     | &mut TypeState::Fun(ref a, b) => {
       let a = a.clone(); // ???
       let a = list::try_map(a, |u| self.generalize_type(count, u))?;
       let b = self.generalize_tuple(count, b)?;
-      Ok(Type::Fun(a, b))
+      Ok(PartialType::Fun(a, b))
     }
+    | &mut TypeState::MonoType(_) =>
+      unimplemented!(), // TODO
     | &mut TypeState::Var(n) =>
-      Ok(Type::Var(n)),
+      Ok(PartialType::Var(n)),
     | &mut TypeState::Tuple(..)
     | &mut TypeState::Error =>
       Err(TypeError::Error),
     }
   }
 
-  fn generalize_tuple(&mut self, count: &mut usize, t: TypeId) -> Result<TypeTuple, TypeError> {
+  fn generalize_tuple(&mut self, count: &mut usize, t: TypeId) -> Result<PartialTypeTuple, TypeError> {
     match &mut self.find[t.0] {
     | state @ &mut TypeState::Fresh => {
       let n = *count;
       *count += 1;
       *state = TypeState::Var(n);
-      Ok(TypeTuple::Var(n))
+      Ok(PartialTypeTuple::Var(n))
     }
     | &mut TypeState::Tuple(ref t) => {
       let t = t.clone(); // ???
-      Ok(TypeTuple::Tuple(list::try_map(t, |u| self.generalize_type(count, u))?))
+      Ok(PartialTypeTuple::Tuple(list::try_map(t, |u| self.generalize_type(count, u))?))
     }
     | &mut TypeState::Var(n) =>
-      Ok(TypeTuple::Var(n)),
+      Ok(PartialTypeTuple::Var(n)),
     | &mut TypeState::Array(..)
     | &mut TypeState::Atom(..)
     | &mut TypeState::Fun(..)
+    | &mut TypeState::MonoType(..)
     | &mut TypeState::Error =>
       Err(TypeError::Error),
     }
