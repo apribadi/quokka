@@ -39,9 +39,9 @@ pub fn typecheck(module: &Module)
       | &Inst::Cmp(op, x, y) =>
         InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.construct_atom(TypeAtom::Bool)),
       | &Inst::Op1(op, x) =>
-        InstTyped::Op1(op, x, resolve_op1(op), solver.fresh()),
+        InstTyped::Op1(op, x, resolve_op1(op), solver.construct_unknown_atom()),
       | &Inst::Op2(op, x, y) =>
-        InstTyped::Op2(op, x, y, resolve_op2(op), solver.fresh()),
+        InstTyped::Op2(op, x, y, resolve_op2(op), solver.construct_unknown_atom()),
       | &Inst::Instantiate(s) =>
         InstTyped::Instantiate(s, solver.fresh()),
       | &Inst::Pop(i) =>
@@ -157,11 +157,28 @@ pub fn typecheck(module: &Module)
         solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
         solver.unify_atom(t, TypeAtom::Bool);
       }
-      | &InstTyped::Op1(_, x, primop, t) => {
+      | &InstTyped::Op1(Op1::BitNot, x, primop, t) => {
         solver.unify_atom(value_type(&code, x), primop.arg_type());
         solver.unify_atom(t, primop.out_type());
       }
-      | &InstTyped::Op2(_, x, y, primop, t) => {
+      | &InstTyped::Op1(Op1::Neg, x, _, t) => {
+        solver.unify(value_type(&code, x), t);
+      }
+      | &InstTyped::Op2(Op2::Add | Op2::Div | Op2::Mul | Op2::Sub, x, y, _, t) => {
+        solver.unify(value_type(&code, x), t);
+        solver.unify(value_type(&code, y), t);
+      }
+      | &InstTyped::Op2(Op2::Rem, x, y, primop, t) => {
+        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
+        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
+        solver.unify_atom(t, primop.out_type());
+      }
+      | &InstTyped::Op2(Op2::BitAnd | Op2::BitOr | Op2::BitXor, x, y, primop, t) => {
+        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
+        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
+        solver.unify_atom(t, primop.out_type());
+      }
+      | &InstTyped::Op2(Op2::Shl | Op2::Shr, x, y, primop, t) => {
         solver.unify_atom(value_type(&code, x), primop.arg_type().0);
         solver.unify_atom(value_type(&code, y), primop.arg_type().1);
         solver.unify_atom(t, primop.out_type());
@@ -208,10 +225,16 @@ pub fn typecheck(module: &Module)
 
   for (&s, t) in module_environment.iter() {
     let t =
-      t.try_map(|u| match u {
-        | &TypeVar::Var(n) => Ok(n),
-        | &TypeVar::UnknownAtom(x) => unimplemented!(),
-        })?;
+      t.try_map(
+          |u| match u {
+          | &TypeVar::Var(n) => Ok(Type::Var(n)),
+          | &TypeVar::UnknownAtom(x) => solver.resolve_type(x),
+          },
+          |u| match u {
+          | &TypeVar::Var(n) => Ok(TypeTuple::Var(n)),
+          | &TypeVar::UnknownAtom(_) => unreachable!(),
+          },
+        )?;
     let _ = module_environment_.insert(s, t);
   }
 
@@ -524,7 +547,7 @@ impl Solver {
       | (state @ &mut TypeState::UnknownAtom, Some(TypeState::Atom(t))) => {
         *state = TypeState::Atom(t);
       }
-      | (state @ &mut TypeState::UnknownAtom, Some(TypeState::UnknownAtom)) => {
+      | (&mut TypeState::UnknownAtom, Some(TypeState::UnknownAtom)) => {
       }
       | (&mut TypeState::Atom(_), Some(TypeState::UnknownAtom)) => {
       }

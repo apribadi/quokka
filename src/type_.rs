@@ -16,21 +16,28 @@ pub enum Type<T> {
 }
 
 impl<T> Type<T> {
-  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> U) -> Type<U> {
+  /*
+  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> Type<U>) -> Type<U> {
     let Ok(t): Result<_, !> = self.try_map(|u| Ok(f(u)));
     t
   }
+  */
 
-  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<Type<U>, E> {
+  pub fn try_map<U, E>(
+      &self,
+      f: impl Copy + Fn(&T) -> Result<Type<U>, E>,
+      g: impl Copy + Fn(&T) -> Result<TypeTuple<U>, E>,
+    ) -> Result<Type<U>, E>
+  {
     match self {
     | &Type::Array(ref a) =>
-      Ok(Type::Array(Box::new(a.try_map(f)?))),
+      Ok(Type::Array(Box::new(a.try_map(f, g)?))),
     | &Type::Atom(t) =>
       Ok(Type::Atom(t)),
     | &Type::Fun(ref a, ref b) =>
-      Ok(Type::Fun(list::try_map(a, |u| u.try_map(f))?, b.try_map(f)?)),
+      Ok(Type::Fun(list::try_map(a, |u| u.try_map(f, g))?, b.try_map(f, g)?)),
     | &Type::Var(ref t) =>
-      Ok(Type::Var(f(t)?)),
+      Ok(f(t)?),
     }
   }
 }
@@ -42,17 +49,24 @@ pub enum TypeTuple<T> {
 }
 
 impl<T> TypeTuple<T> {
-  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> U) -> TypeTuple<U> {
+  /*
+  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> TypeTuple<U>) -> TypeTuple<U> {
     let Ok(t): Result<_, !> = self.try_map(|u| Ok(f(u)));
     t
   }
+  */
 
-  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<TypeTuple<U>, E> {
+  pub fn try_map<U, E>(
+      &self,
+      f: impl Copy + Fn(&T) -> Result<Type<U>, E>,
+      g: impl Copy + Fn(&T) -> Result<TypeTuple<U>, E>,
+    ) -> Result<TypeTuple<U>, E>
+  {
     match self {
     | &TypeTuple::Tuple(ref a) =>
-      Ok(TypeTuple::Tuple(list::try_map(a, |u: &Type<T>| u.try_map(f))?)),
+      Ok(TypeTuple::Tuple(list::try_map(a, |u: &Type<T>| u.try_map(f, g))?)),
     | &TypeTuple::Var(ref t) =>
-      Ok(TypeTuple::Var(f(t)?)),
+      Ok(g(t)?),
     }
   }
 }
@@ -60,8 +74,13 @@ impl<T> TypeTuple<T> {
 pub struct TypeScheme<T>(pub usize, pub Type<T>);
 
 impl<T> TypeScheme<T> {
-  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<TypeScheme<U>, E> {
-    Ok(TypeScheme(self.0, self.1.try_map(f)?))
+  pub fn try_map<U, E>(
+      &self,
+      f: impl Copy + Fn(&T) -> Result<Type<U>, E>,
+      g: impl Copy + Fn(&T) -> Result<TypeTuple<U>, E>,
+    ) -> Result<TypeScheme<U>, E>
+  {
+    Ok(TypeScheme(self.0, self.1.try_map(f, g)?))
   }
 }
 
