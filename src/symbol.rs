@@ -26,8 +26,8 @@ fn is_inline(n: NonZeroU64) -> bool {
   0 <= n.get() as i64
 }
 
-impl std::fmt::Display for Symbol {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for Symbol {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     if is_inline(self.0) {
       let buf = self.0.get().to_le_bytes();
       let mut i = 0;

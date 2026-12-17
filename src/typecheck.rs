@@ -16,10 +16,10 @@ use crate::type_::TypeTuple;
 use crate::unionfind::UnionFind;
 
 pub fn typecheck(module: &Module)
-  -> Result<(HashMap<Symbol, TypeScheme>, Box<[InstTyped<Type>]>), TypeError>
+  -> Result<(HashMap<Symbol, TypeScheme<usize>>, Box<[InstTyped<Type<usize>>]>), TypeError>
 {
-  let mut global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
-  let mut module_environment: HashMap<Symbol, PartialTypeScheme> = HashMap::new();
+  let global_environment: HashMap<Symbol, TypeScheme<usize>> = HashMap::new();
+  let mut module_environment: HashMap<Symbol, TypeScheme<TypeVar>> = HashMap::new();
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
   let mut solver = Solver::new();
 
@@ -104,11 +104,11 @@ pub fn typecheck(module: &Module)
         if let Some(&u) = letrec_environment.get(&s) {
           solver.unify(t, u);
         } else if let Some(u) = module_environment.get(&s) {
-          let u = solver.instantiate(u);
+          let u = solver.instantiate_partial(u);
           solver.unify(t, u);
         } else if let Some(u) = global_environment.get(&s) {
           // TODO: convert when constructing global enbironment
-          let u = solver.instantiate(&PartialTypeScheme::from(u));
+          let u = solver.instantiate(u);
           solver.unify(t, u);
         } else {
           // unbound variable
@@ -204,7 +204,18 @@ pub fn typecheck(module: &Module)
     list::try_map(&code, |inst|
       inst.try_map_type(|&t| solver.resolve_type(t)))?;
 
-  Ok((global_environment, code))
+  let mut module_environment_: HashMap<Symbol, TypeScheme<usize>> = HashMap::new();
+
+  for (&s, t) in module_environment.iter() {
+    let t =
+      t.try_map(|u| match u {
+        | &TypeVar::Var(n) => Ok(n),
+        | &TypeVar::MonoType(_) => unimplemented!(),
+        })?;
+    let _ = module_environment_.insert(s, t);
+  }
+
+  Ok((module_environment_, code))
 }
 
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
@@ -326,6 +337,12 @@ enum TypeState {
   Var(usize),
 }
 
+enum TypeVar {
+  Var(usize),
+  MonoType(TypeId),
+}
+
+/*
 enum PartialType {
   Array(Box<PartialType>),
   Atom(TypeAtom),
@@ -372,6 +389,7 @@ impl From<&TypeScheme> for PartialTypeScheme {
     PartialTypeScheme(t.0, PartialType::from(&t.1))
   }
 }
+*/
 
 pub struct Solver {
   find: UnionFind<TypeState>,
@@ -411,42 +429,50 @@ impl Solver {
     TypeId(self.find.push(TypeState::Tuple(t.into_iter().copied().collect())))
   }
 
-  fn instantiate(&mut self, t: &PartialTypeScheme) -> TypeId {
+  fn instantiate_partial(&mut self, t: &TypeScheme<TypeVar>) -> TypeId {
     let bound: Box<[TypeId]> = list::init(t.0, |_| self.fresh());
-    self.instantiate_type(&bound, &t.1)
+    self.instantiate_type(
+        &t.1,
+        |u| match u {
+        | &TypeVar::Var(n) => bound[n],
+        | &TypeVar::MonoType(n) => n,
+        }
+      )
   }
 
-  fn instantiate_type(&mut self, bound: &[TypeId], t: &PartialType) -> TypeId {
+  fn instantiate(&mut self, t: &TypeScheme<usize>) -> TypeId {
+    let bound: Box<[TypeId]> = list::init(t.0, |_| self.fresh());
+    self.instantiate_type(&t.1, |&n| bound[n])
+  }
+
+  fn instantiate_type<T>(&mut self, t: &Type<T>, f: impl Copy + Fn(&T) -> TypeId) -> TypeId {
     match t {
-    | &PartialType::Array(ref a) => {
-      let a = self.instantiate_type(bound, a);
+    | &Type::Array(ref a) => {
+      let a = self.instantiate_type(a, f);
       self.construct_array(a)
     }
-    | &PartialType::Atom(t) => {
+    | &Type::Atom(t) => {
       self.construct_atom(t)
     }
-    | &PartialType::Fun(ref a, ref b) => {
-      let a = list::map(a, |u| self.instantiate_type(bound, u));
-      let b = self.instantiate_tuple(bound, b);
+    | &Type::Fun(ref a, ref b) => {
+      let a = list::map(a, |u| self.instantiate_type(u, f));
+      let b = self.instantiate_tuple(b, f);
       TypeId(self.find.push(TypeState::Fun(a, b)))
     }
-    | &PartialType::MonoType(t) => {
-      t
-    }
-    | &PartialType::Var(t) => {
-      bound[t]
+    | &Type::Var(ref t) => {
+      f(t)
     }
     }
   }
 
-  fn instantiate_tuple(&mut self, bound: &[TypeId], t: &PartialTypeTuple) -> TypeId {
+  fn instantiate_tuple<T>(&mut self, t: &TypeTuple<T>, f: impl Copy + Fn(&T) -> TypeId) -> TypeId {
     match t {
-    | &PartialTypeTuple::Tuple(ref t) => {
-      let t = list::map(t, |a| self.instantiate_type(bound, a));
+    | &TypeTuple::Tuple(ref t) => {
+      let t = list::map(t, |a| self.instantiate_type(a, f));
       TypeId(self.find.push(TypeState::Tuple(t)))
     }
-    | &PartialTypeTuple::Var(t) => {
-      bound[t]
+    | &TypeTuple::Var(ref t) => {
+      f(t)
     }
     }
   }
@@ -558,7 +584,7 @@ impl Solver {
     }
   }
 
-  fn generalize(&mut self, t: TypeId) -> Result<PartialTypeScheme, TypeError> {
+  fn generalize(&mut self, t: TypeId) -> Result<TypeScheme<TypeVar>, TypeError> {
     // TODO: generalize each strongly connected component together
 
     // TODO: to handle recursive types, replace TypeState with a black-hole when
@@ -566,51 +592,51 @@ impl Solver {
 
     let mut count = 0;
     let t = self.generalize_type(&mut count, t)?;
-    Ok(PartialTypeScheme(count, t))
+    Ok(TypeScheme(count, t))
   }
 
-  fn generalize_type(&mut self, count: &mut usize, t: TypeId) -> Result<PartialType, TypeError> {
+  fn generalize_type(&mut self, count: &mut usize, t: TypeId) -> Result<Type<TypeVar>, TypeError> {
     match &mut self.find[t.0] {
     | state @ &mut TypeState::Fresh => {
       let n = *count;
       *count += 1;
       *state = TypeState::Var(n);
-      Ok(PartialType::Var(n))
+      Ok(Type::Var(TypeVar::Var(n)))
     }
     | &mut TypeState::Array(a) =>
-      Ok(PartialType::Array(Box::new(self.generalize_type(count, a)?))),
+      Ok(Type::Array(Box::new(self.generalize_type(count, a)?))),
     | &mut TypeState::Atom(t) =>
-      Ok(PartialType::Atom(t)),
+      Ok(Type::Atom(t)),
     | &mut TypeState::Fun(ref a, b) => {
       let a = a.clone(); // ???
       let a = list::try_map(a, |u| self.generalize_type(count, u))?;
       let b = self.generalize_tuple(count, b)?;
-      Ok(PartialType::Fun(a, b))
+      Ok(Type::Fun(a, b))
     }
     | &mut TypeState::MonoType(_) =>
       unimplemented!(), // TODO
     | &mut TypeState::Var(n) =>
-      Ok(PartialType::Var(n)),
+      Ok(Type::Var(TypeVar::Var(n))),
     | &mut TypeState::Tuple(..)
     | &mut TypeState::Error =>
       Err(TypeError::Error),
     }
   }
 
-  fn generalize_tuple(&mut self, count: &mut usize, t: TypeId) -> Result<PartialTypeTuple, TypeError> {
+  fn generalize_tuple(&mut self, count: &mut usize, t: TypeId) -> Result<TypeTuple<TypeVar>, TypeError> {
     match &mut self.find[t.0] {
     | state @ &mut TypeState::Fresh => {
       let n = *count;
       *count += 1;
       *state = TypeState::Var(n);
-      Ok(PartialTypeTuple::Var(n))
+      Ok(TypeTuple::Var(TypeVar::Var(n)))
     }
     | &mut TypeState::Tuple(ref t) => {
       let t = t.clone(); // ???
-      Ok(PartialTypeTuple::Tuple(list::try_map(t, |u| self.generalize_type(count, u))?))
+      Ok(TypeTuple::Tuple(list::try_map(t, |u| self.generalize_type(count, u))?))
     }
     | &mut TypeState::Var(n) =>
-      Ok(PartialTypeTuple::Var(n)),
+      Ok(TypeTuple::Var(TypeVar::Var(n))),
     | &mut TypeState::Array(..)
     | &mut TypeState::Atom(..)
     | &mut TypeState::Fun(..)
@@ -620,7 +646,7 @@ impl Solver {
     }
   }
 
-  fn resolve_type(&self, t: TypeId) -> Result<Type, TypeError> {
+  fn resolve_type(&self, t: TypeId) -> Result<Type<usize>, TypeError> {
     // TODO: handle recursive types
     match &self.find[t.0] {
     | &TypeState::Array(a) =>
@@ -639,7 +665,7 @@ impl Solver {
     }
   }
 
-  fn resolve_type_tuple(&self, t: TypeId) -> Result<TypeTuple, TypeError> {
+  fn resolve_type_tuple(&self, t: TypeId) -> Result<TypeTuple<usize>, TypeError> {
     match &self.find[t.0] {
     | &TypeState::Tuple(ref t) =>
       Ok(TypeTuple::Tuple(list::try_map(t, |&u| self.resolve_type(u))?)),
@@ -685,8 +711,8 @@ impl<T> InstTyped<T> {
   }
 }
 
-impl<T: std::fmt::Debug + std::fmt::Display> std::fmt::Display for InstTyped<T> {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: Debug + Display> Display for InstTyped<T> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     match self {
     | &Self::Label(ref a, ref b) =>
       write!(f, "label [{}] [{}]", CommaSeparatedList(a), CommaSeparatedList(b)),

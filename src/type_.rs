@@ -7,35 +7,63 @@ pub enum TypeAtom {
   I64,
 }
 
-/*
-// V = (v)alue type
-// T = (t)uple type
-// I = (i)d, type variable
-#[derive(Clone, Copy, Debug)]
-pub enum TypeHead<V, T, I> {
-  Array(V),
+#[derive(Debug)]
+pub enum Type<T> {
+  Array(Box<Type<T>>),
   Atom(TypeAtom),
-  Fun(T, T),
+  Fun(Box<[Type<T>]>, TypeTuple<T>),
+  Var(T),
 }
 
-pub struct TypeId(pub usize);
-*/
+impl<T> Type<T> {
+  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> U) -> Type<U> {
+    let Ok(t): Result<_, !> = self.try_map(|u| Ok(f(u)));
+    t
+  }
+
+  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<Type<U>, E> {
+    match self {
+    | &Type::Array(ref a) =>
+      Ok(Type::Array(Box::new(a.try_map(f)?))),
+    | &Type::Atom(t) =>
+      Ok(Type::Atom(t)),
+    | &Type::Fun(ref a, ref b) =>
+      Ok(Type::Fun(list::try_map(a, |u| u.try_map(f))?, b.try_map(f)?)),
+    | &Type::Var(ref t) =>
+      Ok(Type::Var(f(t)?)),
+    }
+  }
+}
 
 #[derive(Debug)]
-pub enum Type {
-  Array(Box<Type>),
-  Atom(TypeAtom),
-  Fun(Box<[Type]>, TypeTuple),
-  Var(usize),
+pub enum TypeTuple<T> {
+  Tuple(Box<[Type<T>]>),
+  Var(T),
 }
 
-#[derive(Debug)]
-pub enum TypeTuple {
-  Tuple(Box<[Type]>),
-  Var(usize),
+impl<T> TypeTuple<T> {
+  pub fn map<U>(&self, f: impl Copy + Fn(&T) -> U) -> TypeTuple<U> {
+    let Ok(t): Result<_, !> = self.try_map(|u| Ok(f(u)));
+    t
+  }
+
+  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<TypeTuple<U>, E> {
+    match self {
+    | &TypeTuple::Tuple(ref a) =>
+      Ok(TypeTuple::Tuple(list::try_map(a, |u: &Type<T>| u.try_map(f))?)),
+    | &TypeTuple::Var(ref t) =>
+      Ok(TypeTuple::Var(f(t)?)),
+    }
+  }
 }
 
-pub struct TypeScheme(pub usize, pub Type);
+pub struct TypeScheme<T>(pub usize, pub Type<T>);
+
+impl<T> TypeScheme<T> {
+  pub fn try_map<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<TypeScheme<U>, E> {
+    Ok(TypeScheme(self.0, self.1.try_map(f)?))
+  }
+}
 
 impl TypeAtom {
   pub fn as_str(&self) -> &'static str {
@@ -47,14 +75,14 @@ impl TypeAtom {
   }
 }
 
-impl std::fmt::Display for TypeAtom {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for TypeAtom {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     f.write_str(self.as_str())
   }
 }
 
-impl std::fmt::Display for Type {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: Display> Display for Type<T> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     match self {
     | &Type::Array(ref a) =>
       write!(f, "Array[{}]", a),
@@ -62,25 +90,25 @@ impl std::fmt::Display for Type {
       write!(f, "{}", t),
     | &Type::Fun(ref a, ref b) =>
       write!(f, "fun({}) -> {}", CommaSeparatedList(a), b),
-    | &Type::Var(n) =>
-      write!(f, "'{}", n),
+    | &Type::Var(ref x) =>
+      write!(f, "'{}", x),
     }
   }
 }
 
-impl std::fmt::Display for TypeTuple {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: Display> Display for TypeTuple<T> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     match self {
     | &TypeTuple::Tuple(ref t) =>
       write!(f, "({})", CommaSeparatedList(t)),
-    | &TypeTuple::Var(n) =>
-      write!(f, "'{}", n),
+    | &TypeTuple::Var(ref x) =>
+      write!(f, "'{}", x),
     }
   }
 }
 
-impl std::fmt::Display for TypeScheme {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: Display> Display for TypeScheme<T> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     if self.0 == 0 {
       write!(f, "{}", self.1)
     } else {

@@ -9,7 +9,7 @@ pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   if let Ok((globals, insts)) = quokka::typecheck::typecheck(&module) {
     for f in module.funs.iter() {
       if let Some(name) = f.name {
-        // write!(out, "; {} : {}\n", name, globals[&name]);
+        write!(out, "; {} : {}\n", name, globals[&name]);
         for i in f.pos .. f.pos + f.len {
           write!(out, "%{} {}\n", i, &insts[i]);
         }

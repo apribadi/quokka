@@ -5,6 +5,9 @@ pub(crate) use hashbrown::hash_map::Entry;
 pub(crate) use hashbrown::hash_map::HashMap;
 pub(crate) use hashbrown::hash_set::HashSet;
 pub(crate) use std::debug_assert_matches;
+pub(crate) use std::fmt::Debug;
+pub(crate) use std::fmt::Display;
+pub(crate) use std::fmt::Formatter;
 pub(crate) use std::fmt::Write;
 pub(crate) use std::iter::zip;
 pub(crate) use std::mem::replace;
@@ -60,8 +63,8 @@ pub(crate) mod list {
   }
 }
 
-fn format_comma_list<T: std::fmt::Display>(
-    f: &mut std::fmt::Formatter<'_>,
+fn format_comma_list<T: Display>(
+    f: &mut Formatter<'_>,
     x: impl IntoIterator<Item = T>
   ) -> std::fmt::Result
 {
@@ -77,13 +80,13 @@ fn format_comma_list<T: std::fmt::Display>(
 
 pub(crate) struct CommaSeparatedList<T>(pub T)
 where
-  T: Copy + IntoIterator<Item: std::fmt::Display>;
+  T: Copy + IntoIterator<Item: Display>;
 
-impl<T> std::fmt::Display for CommaSeparatedList<T>
+impl<T> Display for CommaSeparatedList<T>
 where
-  T: Copy + IntoIterator<Item: std::fmt::Display>
+  T: Copy + IntoIterator<Item: Display>
 {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     format_comma_list(f, self.0)
   }
 }
