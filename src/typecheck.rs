@@ -148,10 +148,11 @@ pub fn typecheck(module: &Module)
         solver.unify_array(value_type(&code, x), value_type(&code, z));
         solver.unify_atom(value_type(&code, y), TypeAtom::I64);
       }
-      | &InstTyped::Cmp(_, x, y, primop, t) => {
-        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
-        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
-        solver.unify_atom(t, TypeAtom::Bool);
+      | &InstTyped::Cmp(_, x, y, _, _) => {
+        let x = value_type(&code, x);
+        let y = value_type(&code, y);
+        solver.unify(x, y);
+        solver.unify_unknown_atom(x);
       }
       | &InstTyped::Not(x, t) => {
         solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
@@ -168,17 +169,10 @@ pub fn typecheck(module: &Module)
         solver.unify(value_type(&code, x), t);
         solver.unify(value_type(&code, y), t);
       }
-      | &InstTyped::Op2(Op2::Rem, x, y, primop, t) => {
-        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
-        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
-        solver.unify_atom(t, primop.out_type());
-      }
-      | &InstTyped::Op2(Op2::BitAnd | Op2::BitOr | Op2::BitXor, x, y, primop, t) => {
-        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
-        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
-        solver.unify_atom(t, primop.out_type());
-      }
-      | &InstTyped::Op2(Op2::Shl | Op2::Shr, x, y, primop, t) => {
+      | &InstTyped::Op2(
+            Op2::Rem | Op2::BitAnd | Op2::BitOr | Op2::BitXor | Op2::Shl | Op2::Shr,
+            x, y, primop, t
+          ) => {
         solver.unify_atom(value_type(&code, x), primop.arg_type().0);
         solver.unify_atom(value_type(&code, y), primop.arg_type().1);
         solver.unify_atom(t, primop.out_type());
@@ -479,6 +473,19 @@ impl Solver {
       *state = TypeState::Atom(t);
     }
     | &mut TypeState::Atom(u) if t == u => {
+    }
+    | state => {
+      *state = TypeState::Error;
+    }
+    }
+  }
+
+  fn unify_unknown_atom(&mut self, s: TypeId) {
+    match &mut self.find[s.0] {
+    | state @ &mut TypeState::Fresh => {
+      *state = TypeState::UnknownAtom;
+    }
+    | &mut TypeState::Atom(_) | &mut TypeState::UnknownAtom => {
     }
     | state => {
       *state = TypeState::Error;
