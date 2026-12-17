@@ -37,7 +37,7 @@ pub fn typecheck(module: &Module)
       | &Inst::ConstI64(x) =>
         InstTyped::ConstI64(x, solver.construct_atom(TypeAtom::I64)),
       | &Inst::Cmp(op, x, y) =>
-        InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.fresh()),
+        InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.construct_atom(TypeAtom::Bool)),
       | &Inst::Op1(op, x) =>
         InstTyped::Op1(op, x, resolve_op1(op), solver.fresh()),
       | &Inst::Op2(op, x, y) =>
@@ -210,7 +210,7 @@ pub fn typecheck(module: &Module)
     let t =
       t.try_map(|u| match u {
         | &TypeVar::Var(n) => Ok(n),
-        | &TypeVar::MonoType(_) => unimplemented!(),
+        | &TypeVar::UnknownAtom(x) => unimplemented!(),
         })?;
     let _ = module_environment_.insert(s, t);
   }
@@ -332,64 +332,15 @@ enum TypeState {
   Error,
   Fresh,
   Fun(Box<[TypeId]>, TypeId),
-  MonoType(TypeId),
   Tuple(Box<[TypeId]>),
+  UnknownAtom,
   Var(usize),
 }
 
 enum TypeVar {
   Var(usize),
-  MonoType(TypeId),
+  UnknownAtom(TypeId),
 }
-
-/*
-enum PartialType {
-  Array(Box<PartialType>),
-  Atom(TypeAtom),
-  Fun(Box<[PartialType]>, PartialTypeTuple),
-  MonoType(TypeId),
-  Var(usize),
-}
-
-impl From<&Type> for PartialType {
-  fn from(t: &Type) -> PartialType {
-    match t {
-    | &Type::Array(ref a) =>
-      PartialType::Array(Box::new(PartialType::from(&**a))),
-    | &Type::Atom(t) =>
-      PartialType::Atom(t),
-    | &Type::Fun(ref a, ref b) =>
-      PartialType::Fun(list::map(a, |u| PartialType::from(u)), PartialTypeTuple::from(b)),
-    | &Type::Var(n) =>
-      PartialType::Var(n),
-    }
-  }
-}
-
-enum PartialTypeTuple {
-  Tuple(Box<[PartialType]>),
-  Var(usize),
-}
-
-impl From<&TypeTuple> for PartialTypeTuple {
-  fn from(t: &TypeTuple) -> PartialTypeTuple {
-    match t {
-    | &TypeTuple::Tuple(ref t) =>
-      PartialTypeTuple::Tuple(list::map(t, |u| PartialType::from(u))),
-    | &TypeTuple::Var(n) =>
-      PartialTypeTuple::Var(n),
-    }
-  }
-}
-
-struct PartialTypeScheme(usize, PartialType);
-
-impl From<&TypeScheme> for PartialTypeScheme {
-  fn from(t: &TypeScheme) -> PartialTypeScheme {
-    PartialTypeScheme(t.0, PartialType::from(&t.1))
-  }
-}
-*/
 
 pub struct Solver {
   find: UnionFind<TypeState>,
@@ -416,6 +367,10 @@ impl Solver {
     TypeId(self.find.push(TypeState::Atom(t)))
   }
 
+  fn construct_unknown_atom(&mut self) -> TypeId {
+    TypeId(self.find.push(TypeState::UnknownAtom))
+  }
+
   fn construct_fun<'a>(
       &mut self,
       a: impl IntoIterator<Item = &'a TypeId>,
@@ -435,7 +390,7 @@ impl Solver {
         &t.1,
         |u| match u {
         | &TypeVar::Var(n) => bound[n],
-        | &TypeVar::MonoType(n) => n,
+        | &TypeVar::UnknownAtom(x) => x,
         }
       )
   }
@@ -497,7 +452,7 @@ impl Solver {
 
   fn unify_atom(&mut self, s: TypeId, t: TypeAtom) {
     match &mut self.find[s.0] {
-    | state @ &mut TypeState::Fresh => {
+    | state @ (&mut TypeState::Fresh | &mut TypeState::UnknownAtom) => {
       *state = TypeState::Atom(t);
     }
     | &mut TypeState::Atom(u) if t == u => {
@@ -566,6 +521,13 @@ impl Solver {
       }
       | (&mut TypeState::Atom(t), Some(TypeState::Atom(u))) if t == u => {
       }
+      | (state @ &mut TypeState::UnknownAtom, Some(TypeState::Atom(t))) => {
+        *state = TypeState::Atom(t);
+      }
+      | (state @ &mut TypeState::UnknownAtom, Some(TypeState::UnknownAtom)) => {
+      }
+      | (&mut TypeState::Atom(_), Some(TypeState::UnknownAtom)) => {
+      }
       | (&mut TypeState::Fun(ref a, b), Some(TypeState::Fun(ref c, d))) if a.len() == c.len() => {
         for (&u, &v) in zip(a, c) {
           self.todo.push((u, v));
@@ -613,8 +575,8 @@ impl Solver {
       let b = self.generalize_tuple(count, b)?;
       Ok(Type::Fun(a, b))
     }
-    | &mut TypeState::MonoType(_) =>
-      unimplemented!(), // TODO
+    | &mut TypeState::UnknownAtom =>
+      Ok(Type::Var(TypeVar::UnknownAtom(t))),
     | &mut TypeState::Var(n) =>
       Ok(Type::Var(TypeVar::Var(n))),
     | &mut TypeState::Tuple(..)
@@ -640,7 +602,7 @@ impl Solver {
     | &mut TypeState::Array(..)
     | &mut TypeState::Atom(..)
     | &mut TypeState::Fun(..)
-    | &mut TypeState::MonoType(..)
+    | &mut TypeState::UnknownAtom
     | &mut TypeState::Error =>
       Err(TypeError::Error),
     }
