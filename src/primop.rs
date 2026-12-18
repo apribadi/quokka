@@ -1,16 +1,19 @@
 use crate::type_::TypeAtom::Bool;
 use crate::type_::TypeAtom::I64;
+use crate::type_::TypeAtom::F64;
 use crate::type_::TypeAtom;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PrimOp1 {
   BitNotI64,
+  NegF64,
   NegI64,
   Not,
 }
 
-static OP1_TABLE: [(&'static str, TypeAtom, TypeAtom); 3] = [
+static OP1_TABLE: [(&'static str, TypeAtom, TypeAtom); 4] = [
   ("bitnot.i64", I64, I64),
+  ("neg.f64", F64, F64),
   ("neg.i64", I64, I64),
   ("not", Bool, Bool),
 ];
@@ -37,40 +40,48 @@ impl std::fmt::Display for PrimOp1 {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PrimOp2 {
+  AddF64,
   AddI64,
   BitAndI64,
   BitOrI64,
   BitXorI64,
+  CmpEqF64,
   CmpEqI64,
-  CmpGeI64,
-  CmpGtI64,
+  CmpLeF64,
   CmpLeI64,
+  CmpLtF64,
   CmpLtI64,
-  CmpNeI64,
+  DivF64,
   DivI64,
+  MulF64,
   MulI64,
   RemI64,
   ShlI64,
   ShrI64,
+  SubF64,
   SubI64,
 }
 
-static OP2_TABLE: [(&'static str, (TypeAtom, TypeAtom), TypeAtom); 16] = [
+static OP2_TABLE: [(&'static str, (TypeAtom, TypeAtom), TypeAtom); 20] = [
+  ("add.f64", (F64, F64), F64),
   ("add.i64", (I64, I64), I64),
   ("bitand.i64", (I64, I64), I64),
   ("bitor.i64", (I64, I64), I64),
   ("bitxor.i64", (I64, I64), I64),
+  ("cmpeq.f64", (F64, F64), Bool),
   ("cmpeq.i64", (I64, I64), Bool),
-  ("cmpge.i64", (I64, I64), Bool),
-  ("cmpgt.i64", (I64, I64), Bool),
+  ("cmple.f64", (F64, F64), Bool),
   ("cmple.i64", (I64, I64), Bool),
+  ("cmplt.f64", (F64, F64), Bool),
   ("cmplt.i64", (I64, I64), Bool),
-  ("cmpne.i64", (I64, I64), Bool),
+  ("div.f64", (F64, F64), F64),
   ("div.i64", (I64, I64), I64),
+  ("mul.f64", (F64, F64), F64),
   ("mul.i64", (I64, I64), I64),
   ("rem.i64", (I64, I64), I64),
   ("shl.i64", (I64, I64), I64),
   ("shr.i64", (I64, I64), I64),
+  ("sub.f64", (F64, F64), F64),
   ("sub.i64", (I64, I64), I64),
 ];
 

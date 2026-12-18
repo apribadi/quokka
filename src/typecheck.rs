@@ -23,7 +23,7 @@ pub fn typecheck(module: &Module)
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
   let mut solver = Solver::new();
 
-  let code =
+  let mut code =
     list::map(&module.code, |inst|
       match inst {
       | &Inst::Label(m, n) =>
@@ -37,11 +37,11 @@ pub fn typecheck(module: &Module)
       | &Inst::ConstI64(x) =>
         InstTyped::ConstI64(x, solver.construct_atom(TypeAtom::I64)),
       | &Inst::Cmp(op, x, y) =>
-        InstTyped::Cmp(op, x, y, resolve_cmp(op), solver.construct_atom(TypeAtom::Bool)),
+        InstTyped::Cmp(op, x, y, Either::Left(solver.fresh()), solver.construct_atom(TypeAtom::Bool)),
       | &Inst::Op1(op, x) =>
-        InstTyped::Op1(op, x, resolve_op1(op), solver.construct_unknown_atom()),
+        InstTyped::Op1(op, x, Either::Left(solver.fresh()), solver.construct_unknown_atom()),
       | &Inst::Op2(op, x, y) =>
-        InstTyped::Op2(op, x, y, resolve_op2(op), solver.construct_unknown_atom()),
+        InstTyped::Op2(op, x, y, Either::Left(solver.fresh()), solver.construct_unknown_atom()),
       | &Inst::Instantiate(s) =>
         InstTyped::Instantiate(s, solver.fresh()),
       | &Inst::Pop(i) =>
@@ -63,7 +63,7 @@ pub fn typecheck(module: &Module)
       | &Inst::SetIndex(x, y, z) =>
         InstTyped::SetIndex(x, y, z),
       | &Inst::Not(x) =>
-        InstTyped::Not(x, solver.fresh()),
+        InstTyped::Not(x, solver.construct_atom(TypeAtom::Bool)),
       | &Inst::Jump(a) =>
         InstTyped::Jump(a),
       | &Inst::Cond(x, a, b) =>
@@ -148,34 +148,47 @@ pub fn typecheck(module: &Module)
         solver.unify_array(value_type(&code, x), value_type(&code, z));
         solver.unify_atom(value_type(&code, y), TypeAtom::I64);
       }
-      | &InstTyped::Cmp(_, x, y, _, _) => {
+      | &InstTyped::Cmp(_, x, y, u, _) => {
+        let Either::Left(u) = u else { unreachable!() };
         let x = value_type(&code, x);
         let y = value_type(&code, y);
+        solver.unify(x, u);
         solver.unify(x, y);
         solver.unify_unknown_atom(x);
       }
-      | &InstTyped::Not(x, t) => {
+      | &InstTyped::Not(x, _) => {
         solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
-        solver.unify_atom(t, TypeAtom::Bool);
       }
-      | &InstTyped::Op1(Op1::BitNot, x, primop, t) => {
-        solver.unify_atom(value_type(&code, x), primop.arg_type());
-        solver.unify_atom(t, primop.out_type());
+      | &InstTyped::Op1(Op1::BitNot, x, u, t) => {
+        let Either::Left(u) = u else { unreachable!() };
+        let x = value_type(&code, x);
+        solver.unify(x, u);
+        solver.unify_atom(x, TypeAtom::I64);
+        solver.unify_atom(t, TypeAtom::I64);
       }
-      | &InstTyped::Op1(Op1::Neg, x, _, t) => {
-        solver.unify(value_type(&code, x), t);
+      | &InstTyped::Op1(Op1::Neg, x, u, t) => {
+        let Either::Left(u) = u else { unreachable!() };
+        let x = value_type(&code, x);
+        solver.unify(x, u);
+        solver.unify(x, t);
       }
-      | &InstTyped::Op2(Op2::Add | Op2::Div | Op2::Mul | Op2::Sub, x, y, _, t) => {
-        solver.unify(value_type(&code, x), t);
+      | &InstTyped::Op2(Op2::Add | Op2::Div | Op2::Mul | Op2::Sub, x, y, u, t) => {
+        let Either::Left(u) = u else { unreachable!() };
+        let x = value_type(&code, x);
+        solver.unify(x, u);
+        solver.unify(x, t);
         solver.unify(value_type(&code, y), t);
       }
       | &InstTyped::Op2(
             Op2::Rem | Op2::BitAnd | Op2::BitOr | Op2::BitXor | Op2::Shl | Op2::Shr,
-            x, y, primop, t
+            x, y, u, t
           ) => {
-        solver.unify_atom(value_type(&code, x), primop.arg_type().0);
-        solver.unify_atom(value_type(&code, y), primop.arg_type().1);
-        solver.unify_atom(t, primop.out_type());
+        let Either::Left(u) = u else { unreachable!() };
+        let x = value_type(&code, x);
+        solver.unify(x, u);
+        solver.unify_atom(x, TypeAtom::I64);
+        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
+        solver.unify_atom(t, TypeAtom::I64);
       }
       | &InstTyped::Jump(a) => {
         for (&t, &u) in zip(block_outs, label_type(&code, a)) {
@@ -211,6 +224,53 @@ pub fn typecheck(module: &Module)
     }
   }
 
+  for inst in code.iter_mut() {
+    match inst {
+    | &mut InstTyped::Cmp(op, _, _, ref mut primop @ Either::Left(u), _) => {
+      *primop =
+        match (op, solver.resolve_atom(u)?) {
+        | (Cmp::Eq, TypeAtom::F64) => Either::Right(PrimOp2::CmpEqF64),
+        | (Cmp::Eq, TypeAtom::I64) => Either::Right(PrimOp2::CmpEqI64),
+        | (Cmp::Le, TypeAtom::F64) => Either::Right(PrimOp2::CmpLeF64),
+        | (Cmp::Le, TypeAtom::I64) => Either::Right(PrimOp2::CmpLeI64),
+        | (Cmp::Lt, TypeAtom::F64) => Either::Right(PrimOp2::CmpLtF64),
+        | (Cmp::Lt, TypeAtom::I64) => Either::Right(PrimOp2::CmpLtI64),
+        | _ => { return Err(TypeError::Error); }
+        }
+    }
+    | &mut InstTyped::Op1(op, _, ref mut primop @ Either::Left(u), _) => {
+      match (op, solver.resolve_atom(u)?) {
+      | (Op1::BitNot, TypeAtom::I64) => { *primop = Either::Right(PrimOp1::BitNotI64); }
+      | (Op1::Neg, TypeAtom::F64) => { *primop = Either::Right(PrimOp1::NegF64); }
+      | (Op1::Neg, TypeAtom::I64) => { *primop = Either::Right(PrimOp1::NegI64); }
+      | _ => { return Err(TypeError::Error); }
+      }
+    }
+    | &mut InstTyped::Op2(op, _, _, ref mut primop @ Either::Left(u), _) => {
+      *primop =
+        match (op, solver.resolve_atom(u)?) {
+        | (Op2::Add, TypeAtom::F64) => Either::Right(PrimOp2::AddF64),
+        | (Op2::Add, TypeAtom::I64) => Either::Right(PrimOp2::AddI64),
+        | (Op2::BitAnd, TypeAtom::I64) => Either::Right(PrimOp2::BitAndI64),
+        | (Op2::BitOr, TypeAtom::I64) => Either::Right(PrimOp2::BitOrI64),
+        | (Op2::BitXor, TypeAtom::I64) => Either::Right(PrimOp2::BitXorI64),
+        | (Op2::Div, TypeAtom::F64) => Either::Right(PrimOp2::DivF64),
+        | (Op2::Div, TypeAtom::I64) => Either::Right(PrimOp2::DivI64),
+        | (Op2::Mul, TypeAtom::F64) => Either::Right(PrimOp2::MulF64),
+        | (Op2::Mul, TypeAtom::I64) => Either::Right(PrimOp2::MulI64),
+        | (Op2::Rem, TypeAtom::I64) => Either::Right(PrimOp2::RemI64),
+        | (Op2::Shl, TypeAtom::I64) => Either::Right(PrimOp2::ShlI64),
+        | (Op2::Shr, TypeAtom::I64) => Either::Right(PrimOp2::ShrI64),
+        | (Op2::Sub, TypeAtom::F64) => Either::Right(PrimOp2::SubF64),
+        | (Op2::Sub, TypeAtom::I64) => Either::Right(PrimOp2::SubI64),
+        | _ => { return Err(TypeError::Error); }
+        }
+    }
+    | _ => {
+    }
+    }
+  }
+
   let code =
     list::try_map(&code, |inst|
       inst.try_map_type(|&t| solver.resolve_type(t)))?;
@@ -235,6 +295,7 @@ pub fn typecheck(module: &Module)
   Ok((module_environment_, code))
 }
 
+/*
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
   match op {
   | Cmp::Eq => PrimOp2::CmpEqI64,
@@ -264,8 +325,9 @@ fn resolve_op2(op: Op2) -> PrimOp2 {
   | Op2::Sub => PrimOp2::SubI64,
   }
 }
+*/
 
-fn local_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
+fn local_type<T: Copy>(code: &[InstTyped<T>], index: usize) -> T {
   match &code[index] {
   | &InstTyped::DefLocal(_, t) =>
     t,
@@ -274,7 +336,7 @@ fn local_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
   }
 }
 
-fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
+fn value_type<T: Copy>(code: &[InstTyped<T>], index: usize) -> T {
   match &code[index] {
   | &InstTyped::Pop(_, t)
   | &InstTyped::Instantiate(_, t)
@@ -294,7 +356,7 @@ fn value_type(code: &[InstTyped<TypeId>], index: usize) -> TypeId {
   }
 }
 
-fn label_type(code: &[InstTyped<TypeId>], index: usize) -> &[TypeId] {
+fn label_type<T>(code: &[InstTyped<T>], index: usize) -> &[T] {
   match &code[index] {
   | &InstTyped::Label(ref t, _) =>
     t,
@@ -331,10 +393,10 @@ pub enum InstTyped<T> {
   SetField(Value, Symbol, Value),
   GetIndex(Value, Value, T),
   SetIndex(Value, Value, Value),
-  Cmp(Cmp, Value, Value, PrimOp2, T),
+  Cmp(Cmp, Value, Value, Either<T, PrimOp2>, T),
   Not(Value, T),
-  Op1(Op1, Value, PrimOp1, T),
-  Op2(Op2, Value, Value, PrimOp2, T),
+  Op1(Op1, Value, Either<T, PrimOp1>, T),
+  Op2(Op2, Value, Value, Either<T, PrimOp2>, T),
   Jump(Label),
   Cond(Value, Label, Label),
   Call(Value, Label),
@@ -638,6 +700,15 @@ impl Solver {
     }
   }
 
+  fn resolve_atom(&self, t: TypeId) -> Result<TypeAtom, TypeError> {
+    match &self.find[t.0] {
+    | &TypeState::Atom(t) =>
+      Ok(t),
+    | _ =>
+      Err(TypeError::Error),
+    }
+  }
+
   fn resolve_type(&self, t: TypeId) -> Result<Type<usize>, TypeError> {
     // TODO: handle recursive types
     match &self.find[t.0] {
@@ -670,7 +741,7 @@ impl Solver {
 }
 
 impl<T> InstTyped<T> {
-  fn try_map_type<U, E>(&self, f: impl Fn(&T) -> Result<U, E>) -> Result<InstTyped<U>, E> {
+  fn try_map_type<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<InstTyped<U>, E> {
     let inst =
       match self {
       | &InstTyped::Label(ref a, ref b) =>
@@ -688,10 +759,10 @@ impl<T> InstTyped<T> {
       | &InstTyped::SetField(x, s, y) => InstTyped::SetField(x, s, y),
       | &InstTyped::GetIndex(x, y, ref t) => InstTyped::GetIndex(x, y, f(t)?),
       | &InstTyped::SetIndex(x, y, z) => InstTyped::SetIndex(x, y, z),
-      | &InstTyped::Cmp(op, x, y, primop, ref t) => InstTyped::Cmp(op, x, y, primop, f(t)?),
+      | &InstTyped::Cmp(op, x, y, ref primop, ref t) => InstTyped::Cmp(op, x, y, primop.try_map_left(f)?, f(t)?),
       | &InstTyped::Not(x, ref t) => InstTyped::Not(x, f(t)?),
-      | &InstTyped::Op1(op, x, primop, ref t) => InstTyped::Op1(op, x, primop, f(t)?),
-      | &InstTyped::Op2(op, x, y, primop, ref t) => InstTyped::Op2(op, x, y, primop, f(t)?),
+      | &InstTyped::Op1(op, x, ref primop, ref t) => InstTyped::Op1(op, x, primop.try_map_left(f)?, f(t)?),
+      | &InstTyped::Op2(op, x, y, ref primop, ref t) => InstTyped::Op2(op, x, y, primop.try_map_left(f)?, f(t)?),
       | &InstTyped::Jump(a) => InstTyped::Jump(a),
       | &InstTyped::Cond(x, a, b) => InstTyped::Cond(x, a, b),
       | &InstTyped::Call(x, a) => InstTyped::Call(x, a),
@@ -734,14 +805,20 @@ impl<T: Debug + Display> Display for InstTyped<T> {
       write!(f, "= %{} [ %{} ] : {}", x, y, t),
     | &Self::SetIndex(x, y, z) =>
       write!(f, "%{} [ %{} ] <- %{}", x, y, z),
-    | &Self::Cmp(op, x, y, primop, ref t) =>
+    | &Self::Cmp(op, x, y, Either::Right(primop), ref t) =>
       write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
+    | &Self::Cmp(op, x, y, Either::Left(_), ref t) =>
+      write!(f, "= %{} {} %{} : unresolved {}", x, op, y, t),
     | &Self::Not(x, ref t) =>
       write!(f, "= not %{} : {}", x, t),
-    | &Self::Op1(op, x, primop, ref t) =>
+    | &Self::Op1(op, x, Either::Right(primop), ref t) =>
       write!(f, "= {} %{} : {} {}", op, x, primop, t),
-    | &Self::Op2(op, x, y, primop, ref t) =>
+    | &Self::Op1(op, x, Either::Left(_), ref t) =>
+      write!(f, "= {} %{} : unresolved {}", op, x, t),
+    | &Self::Op2(op, x, y, Either::Right(primop), ref t) =>
       write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
+    | &Self::Op2(op, x, y, Either::Left(_), ref t) =>
+      write!(f, "= %{} {} %{} : unresolved {}", x, op, y, t),
     | &Self::Jump(a) =>
       write!(f, "jump ==> %{}", a),
     | &Self::Cond(x, a, b) =>
