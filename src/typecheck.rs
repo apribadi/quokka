@@ -11,6 +11,9 @@ use crate::primop::PrimOp1;
 use crate::primop::PrimOp2;
 use crate::symbol::Symbol;
 use crate::type_::Type;
+use crate::type_::TypeAtom::Bool;
+use crate::type_::TypeAtom::Float64;
+use crate::type_::TypeAtom::Int64;
 use crate::type_::TypeAtom;
 use crate::type_::TypeScheme;
 use crate::type_::TypeTuple;
@@ -32,13 +35,13 @@ pub fn typecheck(module: &Module)
           list::init(m, |_| solver.fresh()),
           list::init(n, |_| solver.fresh())),
       | &hir::Inst::ConstBool(x) =>
-        Inst::ConstBool(x, solver.atom(TypeAtom::Bool)),
+        Inst::ConstBool(x, solver.atom(Bool)),
       | &hir::Inst::ConstFloat64(x) =>
-        Inst::ConstFloat64(x, solver.atom(TypeAtom::Float64)),
+        Inst::ConstFloat64(x, solver.atom(Float64)),
       | &hir::Inst::ConstInt64(x) =>
-        Inst::ConstInt64(x, solver.atom(TypeAtom::Int64)),
+        Inst::ConstInt64(x, solver.atom(Int64)),
       | &hir::Inst::Cmp(op, x, y) =>
-        Inst::Cmp(op, x, y, solver.unknown_atom(), solver.atom(TypeAtom::Bool)),
+        Inst::Cmp(op, x, y, solver.unknown_atom(), solver.atom(Bool)),
       | &hir::Inst::Op1(op, x) =>
         Inst::Op1(op, x, solver.unknown_atom(), solver.unknown_atom()),
       | &hir::Inst::Op2(op, x, y) =>
@@ -64,7 +67,7 @@ pub fn typecheck(module: &Module)
       | &hir::Inst::SetIndex(x, y, z) =>
         Inst::SetIndex(x, y, z),
       | &hir::Inst::Not(x) =>
-        Inst::Not(x, solver.atom(TypeAtom::Bool)),
+        Inst::Not(x, solver.atom(Bool)),
       | &hir::Inst::Jump(a) =>
         Inst::Jump(a),
       | &hir::Inst::Cond(x, a, b) =>
@@ -142,43 +145,45 @@ pub fn typecheck(module: &Module)
       }
       | &Inst::GetIndex(x, y, t) => {
         solver.unify_array(value_type(&code, x), t);
-        solver.unify_atom(value_type(&code, y), TypeAtom::Int64);
+        solver.unify_atom(value_type(&code, y), Int64);
       }
       | &Inst::SetIndex(x, y, z) => {
         solver.unify_array(value_type(&code, x), value_type(&code, z));
-        solver.unify_atom(value_type(&code, y), TypeAtom::Int64);
+        solver.unify_atom(value_type(&code, y), Int64);
       }
       | &Inst::Cmp(_, x, y, u, _) => {
         solver.unify(value_type(&code, x), u);
         solver.unify(value_type(&code, y), u);
       }
       | &Inst::Not(x, _) => {
-        solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
+        solver.unify_atom(value_type(&code, x), Bool);
       }
-      | &Inst::Op1(Op1::BitNot, x, u, t) => {
+      | &Inst::Op1(op, x, u, t) => {
         solver.unify(value_type(&code, x), u);
-        solver.unify_atom(u, TypeAtom::Int64);
-        solver.unify_atom(t, TypeAtom::Int64);
+        match op {
+        | Op1::BitNot => {
+          solver.unify_atom(u, Int64);
+          solver.unify_atom(t, Int64);
+        }
+        | Op1::Neg => {
+          solver.unify(u, t);
+        }
+        }
       }
-      | &Inst::Op1(Op1::Neg, x, u, t) => {
-        solver.unify(value_type(&code, x), u);
-        solver.unify(u, t);
-      }
-      | &Inst::Op2(Op2::Add | Op2::Div | Op2::Mul | Op2::Sub, x, y, u, v, t) => {
-        solver.unify(value_type(&code, x), u);
-        solver.unify(value_type(&code, y), v);
-        solver.unify(u, t);
-        solver.unify(v, t);
-      }
-      | &Inst::Op2(
-            Op2::Rem | Op2::BitAnd | Op2::BitOr | Op2::BitXor | Op2::Shl | Op2::Shr,
-            x, y, u, v, t
-          ) => {
+      | &Inst::Op2(op, x, y, u, v, t) => {
         solver.unify(value_type(&code, x), u);
         solver.unify(value_type(&code, y), v);
-        solver.unify_atom(u, TypeAtom::Int64);
-        solver.unify_atom(v, TypeAtom::Int64);
-        solver.unify_atom(t, TypeAtom::Int64);
+        match op {
+        | Op2::Add | Op2::Div | Op2::Mul | Op2::Sub => {
+          solver.unify(u, t);
+          solver.unify(v, t);
+        }
+        | Op2::Rem | Op2::BitAnd | Op2::BitOr | Op2::BitXor | Op2::Shl | Op2::Shr => {
+          solver.unify_atom(u, Int64);
+          solver.unify_atom(v, Int64);
+          solver.unify_atom(t, Int64);
+        }
+        }
       }
       | &Inst::Jump(a) => {
         for (&t, &u) in zip(block_outs, label_type(&code, a)) {
@@ -186,7 +191,7 @@ pub fn typecheck(module: &Module)
         }
       }
       | &Inst::Cond(x, a, b) => {
-        solver.unify_atom(value_type(&code, x), TypeAtom::Bool);
+        solver.unify_atom(value_type(&code, x), Bool);
         for (&t, (&u, &v)) in zip(block_outs, zip(label_type(&code, a), label_type(&code, b))) {
           solver.unify(t, u);
           solver.unify(t, v);
@@ -250,12 +255,12 @@ pub fn typecheck(module: &Module)
       | &Inst::Cmp(op, x, y, u, t) => {
         let op =
           match (op, solver.resolve_atom(u)?) {
-          | (Cmp::Eq, TypeAtom::Float64) => PrimOp2::CmpEqFloat64,
-          | (Cmp::Eq, TypeAtom::Int64) => PrimOp2::CmpEqInt64,
-          | (Cmp::Le, TypeAtom::Float64) => PrimOp2::CmpLeFloat64,
-          | (Cmp::Le, TypeAtom::Int64) => PrimOp2::CmpLeInt64,
-          | (Cmp::Lt, TypeAtom::Float64) => PrimOp2::CmpLtFloat64,
-          | (Cmp::Lt, TypeAtom::Int64) => PrimOp2::CmpLtInt64,
+          | (Cmp::Eq, Float64) => PrimOp2::CmpEqFloat64,
+          | (Cmp::Eq, Int64) => PrimOp2::CmpEqInt64,
+          | (Cmp::Le, Float64) => PrimOp2::CmpLeFloat64,
+          | (Cmp::Le, Int64) => PrimOp2::CmpLeInt64,
+          | (Cmp::Lt, Float64) => PrimOp2::CmpLtFloat64,
+          | (Cmp::Lt, Int64) => PrimOp2::CmpLtInt64,
           | _ => { return Err(TypeError::Error); }
           };
         Ok(pir::Inst::PrimOp2(op, x, y, solver.resolve_type(t)?))
@@ -265,9 +270,9 @@ pub fn typecheck(module: &Module)
       | &Inst::Op1(op, x, u, t) => {
         let op =
           match (op, solver.resolve_atom(u)?) {
-          | (Op1::BitNot, TypeAtom::Int64)  => PrimOp1::BitNotInt64,
-          | (Op1::Neg, TypeAtom::Float64)  => PrimOp1::NegFloat64,
-          | (Op1::Neg, TypeAtom::Int64)  => PrimOp1::NegInt64,
+          | (Op1::BitNot, Int64)  => PrimOp1::BitNotInt64,
+          | (Op1::Neg, Float64)  => PrimOp1::NegFloat64,
+          | (Op1::Neg, Int64)  => PrimOp1::NegInt64,
           | _ => { return Err(TypeError::Error); }
           };
         Ok(pir::Inst::PrimOp1(op, x, solver.resolve_type(t)?))
@@ -275,20 +280,20 @@ pub fn typecheck(module: &Module)
       | &Inst::Op2(op, x, y, u, v, t) => {
         let op =
           match (op, solver.resolve_atom(u)?, solver.resolve_atom(v)?) {
-          | (Op2::Add, TypeAtom::Float64, TypeAtom::Float64) => PrimOp2::AddFloat64,
-          | (Op2::Add, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::AddInt64,
-          | (Op2::BitAnd, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::BitAndInt64,
-          | (Op2::BitOr, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::BitOrInt64,
-          | (Op2::BitXor, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::BitXorInt64,
-          | (Op2::Div, TypeAtom::Float64, TypeAtom::Float64) => PrimOp2::DivFloat64,
-          | (Op2::Div, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::DivInt64,
-          | (Op2::Mul, TypeAtom::Float64, TypeAtom::Float64) => PrimOp2::MulFloat64,
-          | (Op2::Mul, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::MulInt64,
-          | (Op2::Rem, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::RemInt64,
-          | (Op2::Shl, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::ShlInt64,
-          | (Op2::Shr, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::ShrInt64,
-          | (Op2::Sub, TypeAtom::Float64, TypeAtom::Float64) => PrimOp2::SubFloat64,
-          | (Op2::Sub, TypeAtom::Int64, TypeAtom::Int64) => PrimOp2::SubInt64,
+          | (Op2::Add, Float64, Float64) => PrimOp2::AddFloat64,
+          | (Op2::Add, Int64, Int64) => PrimOp2::AddInt64,
+          | (Op2::BitAnd, Int64, Int64) => PrimOp2::BitAndInt64,
+          | (Op2::BitOr, Int64, Int64) => PrimOp2::BitOrInt64,
+          | (Op2::BitXor, Int64, Int64) => PrimOp2::BitXorInt64,
+          | (Op2::Div, Float64, Float64) => PrimOp2::DivFloat64,
+          | (Op2::Div, Int64, Int64) => PrimOp2::DivInt64,
+          | (Op2::Mul, Float64, Float64) => PrimOp2::MulFloat64,
+          | (Op2::Mul, Int64, Int64) => PrimOp2::MulInt64,
+          | (Op2::Rem, Int64, Int64) => PrimOp2::RemInt64,
+          | (Op2::Shl, Int64, Int64) => PrimOp2::ShlInt64,
+          | (Op2::Shr, Int64, Int64) => PrimOp2::ShrInt64,
+          | (Op2::Sub, Float64, Float64) => PrimOp2::SubFloat64,
+          | (Op2::Sub, Int64, Int64) => PrimOp2::SubInt64,
           | _ => { return Err(TypeError::Error); }
           };
         Ok(pir::Inst::PrimOp2(op, x, y, solver.resolve_type(t)?))

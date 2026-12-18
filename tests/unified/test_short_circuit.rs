@@ -23,7 +23,7 @@ fn test_short_circuit_and() {
       %5 label [] []
       %6 cond %2 ==> %7 %11
       %7 label [] [bool]
-      %8 = const-bool false : bool
+      %8 = const.bool false : bool
       %9 put 0 %8
       %10 ret
       %11 label [] [bool]
@@ -55,7 +55,7 @@ fn test_short_circuit_or() {
       %5 label [] []
       %6 cond %2 ==> %11 %7
       %7 label [] [bool]
-      %8 = const-bool true : bool
+      %8 = const.bool true : bool
       %9 put 0 %8
       %10 ret
       %11 label [] [bool]
@@ -93,7 +93,7 @@ fn test_short_circuit_tail() {
       %11 = pop 0 : bool
       %12 cond %11 ==> %13 %17
       %13 label [] [bool]
-      %14 = const-bool false : bool
+      %14 = const.bool false : bool
       %15 put 0 %14
       %16 ret
       %17 label [] []

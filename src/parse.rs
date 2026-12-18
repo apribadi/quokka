@@ -611,13 +611,18 @@ impl<'a> Parser<'a> {
   }
 
   fn on_literal_num(&mut self, x: &str) {
-    if let Ok(x) = i64::from_str(x) {
-      self.push_expr(Expr::LiteralInt64(x));
-    } else if let Ok(x) = f64::from_str(x) {
-      self.push_expr(Expr::LiteralFloat64(x));
+    if x.contains('.') {
+      if let Ok(x) = f64::from_str(x) {
+        self.push_expr(Expr::LiteralFloat64(x));
+        return;
+      }
     } else {
-      self.on_fail_expr(ParseError::MalformedNum);
+      if let Ok(x) = i64::from_str(x) {
+        self.push_expr(Expr::LiteralInt64(x));
+        return;
+      }
     }
+    self.on_fail_expr(ParseError::MalformedNum);
   }
 
   fn on_short_circuit_or(&mut self) {

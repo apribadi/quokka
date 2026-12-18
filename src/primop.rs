@@ -1,3 +1,4 @@
+use crate::prelude::*;
 use crate::type_::TypeAtom::Bool;
 use crate::type_::TypeAtom::Int64;
 use crate::type_::TypeAtom::Float64;
@@ -32,8 +33,8 @@ impl PrimOp1 {
   }
 }
 
-impl std::fmt::Display for PrimOp1 {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for PrimOp1 {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     f.write_str(self.as_str())
   }
 }
@@ -99,8 +100,8 @@ impl PrimOp2 {
   }
 }
 
-impl std::fmt::Display for PrimOp2 {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for PrimOp2 {
+  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
     f.write_str(self.as_str())
   }
 }

@@ -17,7 +17,7 @@ fn test_loop() {
   expect![[r#"
       ; foo : fun() -> (int64)
       %0 label [] [int64]
-      %1 = const-int64 1 : int64
+      %1 = const.int64 1 : int64
       %2 put 0 %1
       %3 ret
       ; bar : ∀ '0 . fun() -> '0
@@ -27,13 +27,13 @@ fn test_loop() {
       %7 jump ==> %6
       ; baz : fun() -> (int64)
       %8 label [] [int64]
-      %9 = const-int64 1 : int64
+      %9 = const.int64 1 : int64
       %10 put 0 %9
       %11 ret
       ; qux : fun() -> (int64)
       %12 label [] [int64]
-      %13 = const-int64 1 : int64
-      %14 = const-int64 2 : int64
+      %13 = const.int64 1 : int64
+      %14 = const.int64 2 : int64
       %15 = add.int64 %13 %14 : int64
       %16 put 0 %15
       %17 ret

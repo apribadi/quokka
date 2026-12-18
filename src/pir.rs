@@ -49,11 +49,11 @@ impl Display for Inst {
     | &Self::Instantiate(s, ref t) =>
       write!(f, "= instantiate «{}» : {}", s, t),
     | &Self::ConstBool(p, ref t) =>
-      write!(f, "= const-bool {} : {}", p, t),
+      write!(f, "= const.bool {} : {}", p, t),
     | &Self::ConstFloat64(n, ref t) =>
-      write!(f, "= const-float64 {} : {}", n, t),
+      write!(f, "= const.float64 {} : {}", n, t),
     | &Self::ConstInt64(n, ref t) =>
-      write!(f, "= const-int64 {} : {}", n, t),
+      write!(f, "= const.int64 {} : {}", n, t),
     | &Self::DefLocal(x, ref t) =>
       write!(f, "= def-local %{} : Local {}", x, t),
     | &Self::GetLocal(v, ref t) =>

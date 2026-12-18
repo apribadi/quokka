@@ -26,15 +26,15 @@ fn test_fib_loop() {
       ; fib : fun(int64) -> (int64)
       %0 label [int64] []
       %1 = pop 0 : int64
-      %2 = const-int64 1 : int64
+      %2 = const.int64 1 : int64
       %3 = def-local %2 : Local int64
-      %4 = const-int64 0 : int64
+      %4 = const.int64 0 : int64
       %5 = def-local %4 : Local int64
       %6 = def-local %1 : Local int64
       %7 jump ==> %8
       %8 label [] []
       %9 = [ %6 ] : int64
-      %10 = const-int64 0 : int64
+      %10 = const.int64 0 : int64
       %11 = cmpeq.int64 %9 %10 : bool
       %12 cond %11 ==> %17 %13
       %13 label [] [int64]
@@ -49,7 +49,7 @@ fn test_fib_loop() {
       %22 [ %3 ] <- %21
       %23 [ %5 ] <- %20
       %24 = [ %6 ] : int64
-      %25 = const-int64 1 : int64
+      %25 = const.int64 1 : int64
       %26 = sub.int64 %24 %25 : int64
       %27 [ %6 ] <- %26
       %28 jump ==> %8
@@ -82,15 +82,15 @@ fn test_fib_while() {
       ; fib : fun(int64) -> (int64)
       %0 label [int64] []
       %1 = pop 0 : int64
-      %2 = const-int64 1 : int64
+      %2 = const.int64 1 : int64
       %3 = def-local %2 : Local int64
-      %4 = const-int64 0 : int64
+      %4 = const.int64 0 : int64
       %5 = def-local %4 : Local int64
       %6 = def-local %1 : Local int64
       %7 jump ==> %8
       %8 label [] []
       %9 = [ %6 ] : int64
-      %10 = const-int64 0 : int64
+      %10 = const.int64 0 : int64
       %11 = cmpeq.int64 %9 %10 : bool
       %12 cond %11 ==> %13 %25
       %13 label [] []
@@ -101,7 +101,7 @@ fn test_fib_while() {
       %18 [ %3 ] <- %17
       %19 [ %5 ] <- %16
       %20 = [ %6 ] : int64
-      %21 = const-int64 1 : int64
+      %21 = const.int64 1 : int64
       %22 = sub.int64 %20 %21 : int64
       %23 [ %6 ] <- %22
       %24 jump ==> %8
@@ -139,7 +139,7 @@ fn test_fib_tailcall() {
       %1 = pop 0 : int64
       %2 = pop 1 : int64
       %3 = pop 2 : int64
-      %4 = const-int64 0 : int64
+      %4 = const.int64 0 : int64
       %5 = cmpeq.int64 %3 %4 : bool
       %6 cond %5 ==> %10 %7
       %7 label [] [int64]
@@ -147,7 +147,7 @@ fn test_fib_tailcall() {
       %9 ret
       %10 label [] [int64, int64, int64]
       %11 = add.int64 %1 %2 : int64
-      %12 = const-int64 1 : int64
+      %12 = const.int64 1 : int64
       %13 = sub.int64 %3 %12 : int64
       %14 = instantiate «aux» : fun(int64, int64, int64) -> (int64)
       %15 put 0 %2
@@ -157,8 +157,8 @@ fn test_fib_tailcall() {
       ; fib : fun(int64) -> (int64)
       %19 label [int64] [int64, int64, int64]
       %20 = pop 0 : int64
-      %21 = const-int64 1 : int64
-      %22 = const-int64 0 : int64
+      %21 = const.int64 1 : int64
+      %22 = const.int64 0 : int64
       %23 = instantiate «aux» : fun(int64, int64, int64) -> (int64)
       %24 put 0 %21
       %25 put 1 %22
@@ -190,30 +190,30 @@ fn test_fib_call() {
       ; fib : fun(int64) -> (int64)
       %0 label [int64] []
       %1 = pop 0 : int64
-      %2 = const-int64 0 : int64
+      %2 = const.int64 0 : int64
       %3 = cmpeq.int64 %1 %2 : bool
       %4 cond %3 ==> %9 %5
       %5 label [] [int64]
-      %6 = const-int64 0 : int64
+      %6 = const.int64 0 : int64
       %7 put 0 %6
       %8 ret
       %9 label [] []
-      %10 = const-int64 1 : int64
+      %10 = const.int64 1 : int64
       %11 = cmpeq.int64 %1 %10 : bool
       %12 cond %11 ==> %17 %13
       %13 label [] [int64]
-      %14 = const-int64 1 : int64
+      %14 = const.int64 1 : int64
       %15 put 0 %14
       %16 ret
       %17 label [] [int64]
-      %18 = const-int64 1 : int64
+      %18 = const.int64 1 : int64
       %19 = sub.int64 %1 %18 : int64
       %20 = instantiate «fib» : fun(int64) -> (int64)
       %21 put 0 %19
       %22 call %20 ==> %23
       %23 label [int64] [int64]
       %24 = pop 0 : int64
-      %25 = const-int64 2 : int64
+      %25 = const.int64 2 : int64
       %26 = sub.int64 %1 %25 : int64
       %27 = instantiate «fib» : fun(int64) -> (int64)
       %28 put 0 %26

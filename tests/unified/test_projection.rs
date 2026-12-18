@@ -18,9 +18,9 @@ fn test_projection() {
       ; foo : ∀ '0 . fun(Array[fun(int64, int64) -> '0]) -> '0
       %0 label [Array[fun(int64, int64) -> '0]] [int64, int64]
       %1 = pop 0 : Array[fun(int64, int64) -> '0]
-      %2 = const-int64 2 : int64
-      %3 = const-int64 3 : int64
-      %4 = const-int64 1 : int64
+      %2 = const.int64 2 : int64
+      %3 = const.int64 3 : int64
+      %4 = const.int64 1 : int64
       %5 = %1 [ %4 ] : fun(int64, int64) -> '0
       %6 put 0 %2
       %7 put 1 %3
