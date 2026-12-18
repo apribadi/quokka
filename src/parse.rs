@@ -612,9 +612,9 @@ impl<'a> Parser<'a> {
 
   fn on_literal_num(&mut self, x: &str) {
     if let Ok(x) = i64::from_str(x) {
-      self.push_expr(Expr::LiteralI64(x));
+      self.push_expr(Expr::LiteralInt64(x));
     } else if let Ok(x) = f64::from_str(x) {
-      self.push_expr(Expr::LiteralF64(x));
+      self.push_expr(Expr::LiteralFloat64(x));
     } else {
       self.on_fail_expr(ParseError::MalformedNum);
     }

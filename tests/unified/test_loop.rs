@@ -15,9 +15,9 @@ fn test_loop() {
   );
 
   expect![[r#"
-      ; foo : fun() -> (i64)
-      %0 label [] [i64]
-      %1 = const-i64 1 : i64
+      ; foo : fun() -> (int64)
+      %0 label [] [int64]
+      %1 = const-int64 1 : int64
       %2 put 0 %1
       %3 ret
       ; bar : ∀ '0 . fun() -> '0
@@ -25,16 +25,16 @@ fn test_loop() {
       %5 jump ==> %6
       %6 label [] []
       %7 jump ==> %6
-      ; baz : fun() -> (i64)
-      %8 label [] [i64]
-      %9 = const-i64 1 : i64
+      ; baz : fun() -> (int64)
+      %8 label [] [int64]
+      %9 = const-int64 1 : int64
       %10 put 0 %9
       %11 ret
-      ; qux : fun() -> (i64)
-      %12 label [] [i64]
-      %13 = const-i64 1 : i64
-      %14 = const-i64 2 : i64
-      %15 = %13 + %14 : add.i64 i64
+      ; qux : fun() -> (int64)
+      %12 label [] [int64]
+      %13 = const-int64 1 : int64
+      %14 = const-int64 2 : int64
+      %15 = %13 + %14 : add.int64 int64
       %16 put 0 %15
       %17 ret
   "#]].assert_eq(out.drain(..).as_ref());

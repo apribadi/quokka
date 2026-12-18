@@ -32,10 +32,10 @@ pub fn typecheck(module: &Module)
           list::init(n, |_| solver.fresh())),
       | &Inst::ConstBool(x) =>
         InstTyped::ConstBool(x, solver.construct_atom(TypeAtom::Bool)),
-      | &Inst::ConstF64(x) =>
-        InstTyped::ConstF64(x, solver.construct_atom(TypeAtom::F64)),
-      | &Inst::ConstI64(x) =>
-        InstTyped::ConstI64(x, solver.construct_atom(TypeAtom::I64)),
+      | &Inst::ConstFloat64(x) =>
+        InstTyped::ConstFloat64(x, solver.construct_atom(TypeAtom::Float64)),
+      | &Inst::ConstInt64(x) =>
+        InstTyped::ConstInt64(x, solver.construct_atom(TypeAtom::Int64)),
       | &Inst::Cmp(op, x, y) =>
         InstTyped::Cmp(op, x, y, Either::Left(solver.fresh()), solver.construct_atom(TypeAtom::Bool)),
       | &Inst::Op1(op, x) =>
@@ -116,8 +116,8 @@ pub fn typecheck(module: &Module)
         }
       }
       | &InstTyped::ConstBool(_, _)
-      | &InstTyped::ConstF64(_, _)
-      | &InstTyped::ConstI64(_, _) => {
+      | &InstTyped::ConstFloat64(_, _)
+      | &InstTyped::ConstInt64(_, _) => {
       }
       | &InstTyped::DefLocal(x, t) => {
         solver.unify(value_type(&code, x), t);
@@ -142,11 +142,11 @@ pub fn typecheck(module: &Module)
       }
       | &InstTyped::GetIndex(x, y, t) => {
         solver.unify_array(value_type(&code, x), t);
-        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
+        solver.unify_atom(value_type(&code, y), TypeAtom::Int64);
       }
       | &InstTyped::SetIndex(x, y, z) => {
         solver.unify_array(value_type(&code, x), value_type(&code, z));
-        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
+        solver.unify_atom(value_type(&code, y), TypeAtom::Int64);
       }
       | &InstTyped::Cmp(_, x, y, u, _) => {
         let Either::Left(u) = u else { unreachable!() };
@@ -163,8 +163,8 @@ pub fn typecheck(module: &Module)
         let Either::Left(u) = u else { unreachable!() };
         let x = value_type(&code, x);
         solver.unify(x, u);
-        solver.unify_atom(x, TypeAtom::I64);
-        solver.unify_atom(t, TypeAtom::I64);
+        solver.unify_atom(x, TypeAtom::Int64);
+        solver.unify_atom(t, TypeAtom::Int64);
       }
       | &InstTyped::Op1(Op1::Neg, x, u, t) => {
         let Either::Left(u) = u else { unreachable!() };
@@ -186,9 +186,9 @@ pub fn typecheck(module: &Module)
         let Either::Left(u) = u else { unreachable!() };
         let x = value_type(&code, x);
         solver.unify(x, u);
-        solver.unify_atom(x, TypeAtom::I64);
-        solver.unify_atom(value_type(&code, y), TypeAtom::I64);
-        solver.unify_atom(t, TypeAtom::I64);
+        solver.unify_atom(x, TypeAtom::Int64);
+        solver.unify_atom(value_type(&code, y), TypeAtom::Int64);
+        solver.unify_atom(t, TypeAtom::Int64);
       }
       | &InstTyped::Jump(a) => {
         for (&t, &u) in zip(block_outs, label_type(&code, a)) {
@@ -229,40 +229,40 @@ pub fn typecheck(module: &Module)
     | &mut InstTyped::Cmp(op, _, _, ref mut primop @ Either::Left(u), _) => {
       *primop =
         match (op, solver.resolve_atom(u)?) {
-        | (Cmp::Eq, TypeAtom::F64) => Either::Right(PrimOp2::CmpEqF64),
-        | (Cmp::Eq, TypeAtom::I64) => Either::Right(PrimOp2::CmpEqI64),
-        | (Cmp::Le, TypeAtom::F64) => Either::Right(PrimOp2::CmpLeF64),
-        | (Cmp::Le, TypeAtom::I64) => Either::Right(PrimOp2::CmpLeI64),
-        | (Cmp::Lt, TypeAtom::F64) => Either::Right(PrimOp2::CmpLtF64),
-        | (Cmp::Lt, TypeAtom::I64) => Either::Right(PrimOp2::CmpLtI64),
+        | (Cmp::Eq, TypeAtom::Float64) => Either::Right(PrimOp2::CmpEqFloat64),
+        | (Cmp::Eq, TypeAtom::Int64) => Either::Right(PrimOp2::CmpEqInt64),
+        | (Cmp::Le, TypeAtom::Float64) => Either::Right(PrimOp2::CmpLeFloat64),
+        | (Cmp::Le, TypeAtom::Int64) => Either::Right(PrimOp2::CmpLeInt64),
+        | (Cmp::Lt, TypeAtom::Float64) => Either::Right(PrimOp2::CmpLtFloat64),
+        | (Cmp::Lt, TypeAtom::Int64) => Either::Right(PrimOp2::CmpLtInt64),
         | _ => { return Err(TypeError::Error); }
         }
     }
     | &mut InstTyped::Op1(op, _, ref mut primop @ Either::Left(u), _) => {
       match (op, solver.resolve_atom(u)?) {
-      | (Op1::BitNot, TypeAtom::I64) => { *primop = Either::Right(PrimOp1::BitNotI64); }
-      | (Op1::Neg, TypeAtom::F64) => { *primop = Either::Right(PrimOp1::NegF64); }
-      | (Op1::Neg, TypeAtom::I64) => { *primop = Either::Right(PrimOp1::NegI64); }
+      | (Op1::BitNot, TypeAtom::Int64) => { *primop = Either::Right(PrimOp1::BitNotInt64); }
+      | (Op1::Neg, TypeAtom::Float64) => { *primop = Either::Right(PrimOp1::NegFloat64); }
+      | (Op1::Neg, TypeAtom::Int64) => { *primop = Either::Right(PrimOp1::NegInt64); }
       | _ => { return Err(TypeError::Error); }
       }
     }
     | &mut InstTyped::Op2(op, _, _, ref mut primop @ Either::Left(u), _) => {
       *primop =
         match (op, solver.resolve_atom(u)?) {
-        | (Op2::Add, TypeAtom::F64) => Either::Right(PrimOp2::AddF64),
-        | (Op2::Add, TypeAtom::I64) => Either::Right(PrimOp2::AddI64),
-        | (Op2::BitAnd, TypeAtom::I64) => Either::Right(PrimOp2::BitAndI64),
-        | (Op2::BitOr, TypeAtom::I64) => Either::Right(PrimOp2::BitOrI64),
-        | (Op2::BitXor, TypeAtom::I64) => Either::Right(PrimOp2::BitXorI64),
-        | (Op2::Div, TypeAtom::F64) => Either::Right(PrimOp2::DivF64),
-        | (Op2::Div, TypeAtom::I64) => Either::Right(PrimOp2::DivI64),
-        | (Op2::Mul, TypeAtom::F64) => Either::Right(PrimOp2::MulF64),
-        | (Op2::Mul, TypeAtom::I64) => Either::Right(PrimOp2::MulI64),
-        | (Op2::Rem, TypeAtom::I64) => Either::Right(PrimOp2::RemI64),
-        | (Op2::Shl, TypeAtom::I64) => Either::Right(PrimOp2::ShlI64),
-        | (Op2::Shr, TypeAtom::I64) => Either::Right(PrimOp2::ShrI64),
-        | (Op2::Sub, TypeAtom::F64) => Either::Right(PrimOp2::SubF64),
-        | (Op2::Sub, TypeAtom::I64) => Either::Right(PrimOp2::SubI64),
+        | (Op2::Add, TypeAtom::Float64) => Either::Right(PrimOp2::AddFloat64),
+        | (Op2::Add, TypeAtom::Int64) => Either::Right(PrimOp2::AddInt64),
+        | (Op2::BitAnd, TypeAtom::Int64) => Either::Right(PrimOp2::BitAndInt64),
+        | (Op2::BitOr, TypeAtom::Int64) => Either::Right(PrimOp2::BitOrInt64),
+        | (Op2::BitXor, TypeAtom::Int64) => Either::Right(PrimOp2::BitXorInt64),
+        | (Op2::Div, TypeAtom::Float64) => Either::Right(PrimOp2::DivFloat64),
+        | (Op2::Div, TypeAtom::Int64) => Either::Right(PrimOp2::DivInt64),
+        | (Op2::Mul, TypeAtom::Float64) => Either::Right(PrimOp2::MulFloat64),
+        | (Op2::Mul, TypeAtom::Int64) => Either::Right(PrimOp2::MulInt64),
+        | (Op2::Rem, TypeAtom::Int64) => Either::Right(PrimOp2::RemInt64),
+        | (Op2::Shl, TypeAtom::Int64) => Either::Right(PrimOp2::ShlInt64),
+        | (Op2::Shr, TypeAtom::Int64) => Either::Right(PrimOp2::ShrInt64),
+        | (Op2::Sub, TypeAtom::Float64) => Either::Right(PrimOp2::SubFloat64),
+        | (Op2::Sub, TypeAtom::Int64) => Either::Right(PrimOp2::SubInt64),
         | _ => { return Err(TypeError::Error); }
         }
     }
@@ -298,31 +298,31 @@ pub fn typecheck(module: &Module)
 /*
 fn resolve_cmp(op: Cmp) -> PrimOp2 {
   match op {
-  | Cmp::Eq => PrimOp2::CmpEqI64,
-  | Cmp::Le => PrimOp2::CmpLeI64,
-  | Cmp::Lt => PrimOp2::CmpLtI64,
+  | Cmp::Eq => PrimOp2::CmpEqInt64,
+  | Cmp::Le => PrimOp2::CmpLeInt64,
+  | Cmp::Lt => PrimOp2::CmpLtInt64,
   }
 }
 
 fn resolve_op1(op: Op1) -> PrimOp1 {
   match op {
-  | Op1::BitNot => PrimOp1::BitNotI64,
-  | Op1::Neg => PrimOp1::NegI64,
+  | Op1::BitNot => PrimOp1::BitNotInt64,
+  | Op1::Neg => PrimOp1::NegInt64,
   }
 }
 
 fn resolve_op2(op: Op2) -> PrimOp2 {
   match op {
-  | Op2::Add => PrimOp2::AddI64,
-  | Op2::BitAnd => PrimOp2::BitAndI64,
-  | Op2::BitOr => PrimOp2::BitOrI64,
-  | Op2::BitXor => PrimOp2::BitXorI64,
-  | Op2::Div => PrimOp2::DivI64,
-  | Op2::Mul => PrimOp2::MulI64,
-  | Op2::Rem => PrimOp2::RemI64,
-  | Op2::Shl => PrimOp2::ShlI64,
-  | Op2::Shr => PrimOp2::ShrI64,
-  | Op2::Sub => PrimOp2::SubI64,
+  | Op2::Add => PrimOp2::AddInt64,
+  | Op2::BitAnd => PrimOp2::BitAndInt64,
+  | Op2::BitOr => PrimOp2::BitOrInt64,
+  | Op2::BitXor => PrimOp2::BitXorInt64,
+  | Op2::Div => PrimOp2::DivInt64,
+  | Op2::Mul => PrimOp2::MulInt64,
+  | Op2::Rem => PrimOp2::RemInt64,
+  | Op2::Shl => PrimOp2::ShlInt64,
+  | Op2::Shr => PrimOp2::ShrInt64,
+  | Op2::Sub => PrimOp2::SubInt64,
   }
 }
 */
@@ -341,8 +341,8 @@ fn value_type<T: Copy>(code: &[InstTyped<T>], index: usize) -> T {
   | &InstTyped::Pop(_, t)
   | &InstTyped::Instantiate(_, t)
   | &InstTyped::ConstBool(_, t)
-  | &InstTyped::ConstF64(_, t)
-  | &InstTyped::ConstI64(_, t)
+  | &InstTyped::ConstFloat64(_, t)
+  | &InstTyped::ConstInt64(_, t)
   | &InstTyped::GetLocal(_, t)
   | &InstTyped::GetField(_, _, t)
   | &InstTyped::GetIndex(_, _, t)
@@ -384,8 +384,8 @@ pub enum InstTyped<T> {
   Put(Index, Value),
   Instantiate(Symbol, T),
   ConstBool(bool, T),
-  ConstF64(f64, T),
-  ConstI64(i64, T),
+  ConstFloat64(f64, T),
+  ConstInt64(i64, T),
   DefLocal(Value, T),
   GetLocal(Local, T),
   SetLocal(Local, Value),
@@ -750,8 +750,8 @@ impl<T> InstTyped<T> {
       | &InstTyped::Put(i, x) => InstTyped::Put(i, x),
       | &InstTyped::Instantiate(x, ref t) => InstTyped::Instantiate(x, f(t)?),
       | &InstTyped::ConstBool(x, ref t) => InstTyped::ConstBool(x, f(t)?),
-      | &InstTyped::ConstF64(x, ref t) => InstTyped::ConstF64(x, f(t)?),
-      | &InstTyped::ConstI64(x, ref t) => InstTyped::ConstI64(x, f(t)?),
+      | &InstTyped::ConstFloat64(x, ref t) => InstTyped::ConstFloat64(x, f(t)?),
+      | &InstTyped::ConstInt64(x, ref t) => InstTyped::ConstInt64(x, f(t)?),
       | &InstTyped::DefLocal(v, ref t) => InstTyped::DefLocal(v, f(t)?),
       | &InstTyped::GetLocal(v, ref t) => InstTyped::GetLocal(v, f(t)?),
       | &InstTyped::SetLocal(v, x) => InstTyped::SetLocal(v, x),
@@ -787,10 +787,10 @@ impl<T: Debug + Display> Display for InstTyped<T> {
       write!(f, "= instantiate «{}» : {}", s, t),
     | &Self::ConstBool(p, ref t) =>
       write!(f, "= const-bool {} : {}", p, t),
-    | &Self::ConstF64(n, ref t) =>
-      write!(f, "= const-f64 {} : {}", n, t),
-    | &Self::ConstI64(n, ref t) =>
-      write!(f, "= const-i64 {} : {}", n, t),
+    | &Self::ConstFloat64(n, ref t) =>
+      write!(f, "= const-float64 {} : {}", n, t),
+    | &Self::ConstInt64(n, ref t) =>
+      write!(f, "= const-int64 {} : {}", n, t),
     | &Self::DefLocal(x, ref t) =>
       write!(f, "= def-local %{} : Local {}", x, t),
     | &Self::GetLocal(v, ref t) =>

@@ -3,8 +3,8 @@ use crate::prelude::*;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum TypeAtom {
   Bool,
-  F64,
-  I64,
+  Float64,
+  Int64,
 }
 
 #[derive(Debug)]
@@ -88,8 +88,8 @@ impl TypeAtom {
   pub fn as_str(&self) -> &'static str {
     match self {
       &Self::Bool => "bool",
-      &Self::F64 => "f64",
-      &Self::I64 => "i64",
+      &Self::Float64 => "float64",
+      &Self::Int64 => "int64",
     }
   }
 }
