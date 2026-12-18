@@ -8,7 +8,7 @@ pub enum TypeAtom {
 }
 
 #[derive(Debug)]
-pub enum Type<T> {
+pub enum Type<T = usize> {
   Array(Box<Type<T>>),
   Atom(TypeAtom),
   Fun(Box<[Type<T>]>, TypeTuple<T>),
@@ -43,7 +43,7 @@ impl<T> Type<T> {
 }
 
 #[derive(Debug)]
-pub enum TypeTuple<T> {
+pub enum TypeTuple<T = usize> {
   Tuple(Box<[Type<T>]>),
   Var(T),
 }
@@ -71,7 +71,7 @@ impl<T> TypeTuple<T> {
   }
 }
 
-pub struct TypeScheme<T>(pub usize, pub Type<T>);
+pub struct TypeScheme<T = usize>(pub usize, pub Type<T>);
 
 impl<T> TypeScheme<T> {
   pub fn try_map<U, E>(

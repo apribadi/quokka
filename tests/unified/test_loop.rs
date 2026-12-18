@@ -34,7 +34,7 @@ fn test_loop() {
       %12 label [] [int64]
       %13 = const-int64 1 : int64
       %14 = const-int64 2 : int64
-      %15 = %13 + %14 : add.int64 int64
+      %15 = add.int64 %13 %14 : int64
       %16 put 0 %15
       %17 ret
   "#]].assert_eq(out.drain(..).as_ref());

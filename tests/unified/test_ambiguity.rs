@@ -20,8 +20,8 @@ fn test_ambiguity() {
       %1 = pop 0 : '0
       %2 = pop 1 : int64
       %3 = const-int64 1 : int64
-      %4 = %2 + %3 : add.int64 int64
-      %5 = %4 - %2 : sub.int64 int64
+      %4 = add.int64 %2 %3 : int64
+      %5 = sub.int64 %4 %2 : int64
       %6 ret
   "#]].assert_eq(out.drain(..).as_ref());
 }

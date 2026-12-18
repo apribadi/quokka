@@ -26,16 +26,16 @@ fn test_math_ops() {
       %0 label [int64, int64] [int64]
       %1 = pop 0 : int64
       %2 = pop 1 : int64
-      %3 = ^ %1 : bitnot.int64 int64
-      %4 = %3 - %2 : sub.int64 int64
+      %3 = bitnot.int64 %1 : int64
+      %4 = sub.int64 %3 %2 : int64
       %5 put 0 %4
       %6 ret
       ; bar : fun(float64) -> (float64)
       %7 label [float64] [float64]
       %8 = pop 0 : float64
-      %9 = - %8 : neg.float64 float64
+      %9 = neg.float64 %8 : float64
       %10 = const-float64 1 : float64
-      %11 = %9 + %10 : add.float64 float64
+      %11 = add.float64 %9 %10 : float64
       %12 put 0 %11
       %13 ret
       ; qux : fun() -> (float64, float64, float64, float64)
@@ -81,13 +81,13 @@ fn test_math_inference() {
       ; twicef : fun(float64) -> (float64)
       %0 label [float64] [float64]
       %1 = pop 0 : float64
-      %2 = %1 + %1 : add.float64 float64
+      %2 = add.float64 %1 %1 : float64
       %3 put 0 %2
       %4 ret
       ; twicei : fun(int64) -> (int64)
       %5 label [int64] [int64]
       %6 = pop 0 : int64
-      %7 = %6 + %6 : add.int64 int64
+      %7 = add.int64 %6 %6 : int64
       %8 put 0 %7
       %9 ret
       ; foo : fun() -> (float64)

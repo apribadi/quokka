@@ -1,13 +1,13 @@
 pub mod ast;
 pub mod compile_ast_to_hir;
 pub mod either;
+pub mod hir; // high-level intermediate representation - untyped
+pub mod pir; // polymorphic intermediate representation - polymorphic
 pub mod parse;
 pub mod prelude;
 pub mod primop;
 pub mod scan;
 pub mod simplify_hir;
-pub mod hir; // untyped
-pub mod ssa_1; // polymorphic
 pub mod symbol;
 pub mod token;
 pub mod type_;

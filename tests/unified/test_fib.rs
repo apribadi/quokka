@@ -35,7 +35,7 @@ fn test_fib_loop() {
       %8 label [] []
       %9 = [ %6 ] : int64
       %10 = const-int64 0 : int64
-      %11 = %9 == %10 : cmpeq.int64 bool
+      %11 = cmpeq.int64 %9 %10 : bool
       %12 cond %11 ==> %17 %13
       %13 label [] [int64]
       %14 = [ %5 ] : int64
@@ -44,13 +44,13 @@ fn test_fib_loop() {
       %17 label [] []
       %18 = [ %3 ] : int64
       %19 = [ %5 ] : int64
-      %20 = %18 + %19 : add.int64 int64
+      %20 = add.int64 %18 %19 : int64
       %21 = [ %5 ] : int64
       %22 [ %3 ] <- %21
       %23 [ %5 ] <- %20
       %24 = [ %6 ] : int64
       %25 = const-int64 1 : int64
-      %26 = %24 - %25 : sub.int64 int64
+      %26 = sub.int64 %24 %25 : int64
       %27 [ %6 ] <- %26
       %28 jump ==> %8
   "#]].assert_eq(out.drain(..).as_ref());
@@ -91,18 +91,18 @@ fn test_fib_while() {
       %8 label [] []
       %9 = [ %6 ] : int64
       %10 = const-int64 0 : int64
-      %11 = %9 == %10 : cmpeq.int64 bool
+      %11 = cmpeq.int64 %9 %10 : bool
       %12 cond %11 ==> %13 %25
       %13 label [] []
       %14 = [ %3 ] : int64
       %15 = [ %5 ] : int64
-      %16 = %14 + %15 : add.int64 int64
+      %16 = add.int64 %14 %15 : int64
       %17 = [ %5 ] : int64
       %18 [ %3 ] <- %17
       %19 [ %5 ] <- %16
       %20 = [ %6 ] : int64
       %21 = const-int64 1 : int64
-      %22 = %20 - %21 : sub.int64 int64
+      %22 = sub.int64 %20 %21 : int64
       %23 [ %6 ] <- %22
       %24 jump ==> %8
       %25 label [] [int64]
@@ -140,15 +140,15 @@ fn test_fib_tailcall() {
       %2 = pop 1 : int64
       %3 = pop 2 : int64
       %4 = const-int64 0 : int64
-      %5 = %3 == %4 : cmpeq.int64 bool
+      %5 = cmpeq.int64 %3 %4 : bool
       %6 cond %5 ==> %10 %7
       %7 label [] [int64]
       %8 put 0 %2
       %9 ret
       %10 label [] [int64, int64, int64]
-      %11 = %1 + %2 : add.int64 int64
+      %11 = add.int64 %1 %2 : int64
       %12 = const-int64 1 : int64
-      %13 = %3 - %12 : sub.int64 int64
+      %13 = sub.int64 %3 %12 : int64
       %14 = instantiate «aux» : fun(int64, int64, int64) -> (int64)
       %15 put 0 %2
       %16 put 1 %11
@@ -191,7 +191,7 @@ fn test_fib_call() {
       %0 label [int64] []
       %1 = pop 0 : int64
       %2 = const-int64 0 : int64
-      %3 = %1 == %2 : cmpeq.int64 bool
+      %3 = cmpeq.int64 %1 %2 : bool
       %4 cond %3 ==> %9 %5
       %5 label [] [int64]
       %6 = const-int64 0 : int64
@@ -199,7 +199,7 @@ fn test_fib_call() {
       %8 ret
       %9 label [] []
       %10 = const-int64 1 : int64
-      %11 = %1 == %10 : cmpeq.int64 bool
+      %11 = cmpeq.int64 %1 %10 : bool
       %12 cond %11 ==> %17 %13
       %13 label [] [int64]
       %14 = const-int64 1 : int64
@@ -207,20 +207,20 @@ fn test_fib_call() {
       %16 ret
       %17 label [] [int64]
       %18 = const-int64 1 : int64
-      %19 = %1 - %18 : sub.int64 int64
+      %19 = sub.int64 %1 %18 : int64
       %20 = instantiate «fib» : fun(int64) -> (int64)
       %21 put 0 %19
       %22 call %20 ==> %23
       %23 label [int64] [int64]
       %24 = pop 0 : int64
       %25 = const-int64 2 : int64
-      %26 = %1 - %25 : sub.int64 int64
+      %26 = sub.int64 %1 %25 : int64
       %27 = instantiate «fib» : fun(int64) -> (int64)
       %28 put 0 %26
       %29 call %27 ==> %30
       %30 label [int64] [int64]
       %31 = pop 0 : int64
-      %32 = %24 + %31 : add.int64 int64
+      %32 = add.int64 %24 %31 : int64
       %33 put 0 %32
       %34 ret
   "#]].assert_eq(out.drain(..).as_ref());

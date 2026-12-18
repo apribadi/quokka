@@ -53,7 +53,7 @@ fn test_if() {
       %25 label [int64] [int64]
       %26 = pop 0 : int64
       %27 = const-int64 5 : int64
-      %28 = %26 + %27 : add.int64 int64
+      %28 = add.int64 %26 %27 : int64
       %29 put 0 %28
       %30 ret
   "#]].assert_eq(out.drain(..).as_ref());
