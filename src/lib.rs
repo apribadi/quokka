@@ -1,11 +1,12 @@
 pub mod ast;
-pub mod compile_0;
+pub mod compile_ast_to_hir;
+pub mod either;
 pub mod parse;
 pub mod prelude;
 pub mod primop;
 pub mod scan;
-pub mod simplify_0;
-pub mod ssa_0; // untyped
+pub mod simplify_hir;
+pub mod hir; // untyped
 pub mod ssa_1; // polymorphic
 pub mod symbol;
 pub mod token;

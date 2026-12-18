@@ -7,11 +7,11 @@ use crate::ast::Expr;
 use crate::ast::Stmt;
 use crate::ast::IfCond;
 use crate::prelude::*;
-use crate::ssa_0 as ssa;
-use crate::ssa_0::Inst;
+use crate::hir;
+use crate::hir::Inst;
 use crate::symbol::Symbol;
 
-pub fn compile(module: &ast::Module) -> ssa::Module {
+pub fn compile(module: &ast::Module) -> hir::Module {
   let mut ctx = Ctx::new();
 
   for ast::Item::Fun(f) in module.items.iter() {
@@ -28,10 +28,10 @@ pub fn compile(module: &ast::Module) -> ssa::Module {
     ctx.compile_block(&f.body, IntoTail);
     ctx.scope.leave();
     let len = ctx.out.code.len() - pos;
-    ctx.out.funs.push(ssa::FunDef { name, pos, len });
+    ctx.out.funs.push(hir::FunDef { name, pos, len });
   }
 
-  ssa::Module {
+  hir::Module {
     funs: ctx.out.funs.into_boxed_slice(),
     code: ctx.out.code.into_boxed_slice(),
   }
@@ -101,7 +101,7 @@ struct ScopeCtx {
 
 struct Out {
   block_label: usize,
-  funs: Vec<ssa::FunDef>,
+  funs: Vec<hir::FunDef>,
   code: Vec<Inst>,
 }
 
@@ -439,40 +439,40 @@ impl IntoWhat for IntoBack {
 }
 
 fn compile_cmp(op: ast::Cmp) ->
-  ( ssa::Cmp
+  ( hir::Cmp
   , bool // flip arg
   , bool // flip out
   )
 {
   match op {
-  | ast::Cmp::Eq => (ssa::Cmp::Eq, false, false),
-  | ast::Cmp::Le => (ssa::Cmp::Le, false, false),
-  | ast::Cmp::Lt => (ssa::Cmp::Lt, false, false),
-  | ast::Cmp::Ne => (ssa::Cmp::Eq, false, true),
-  | ast::Cmp::Ge => (ssa::Cmp::Le, true, false),
-  | ast::Cmp::Gt => (ssa::Cmp::Lt, true, false),
+  | ast::Cmp::Eq => (hir::Cmp::Eq, false, false),
+  | ast::Cmp::Le => (hir::Cmp::Le, false, false),
+  | ast::Cmp::Lt => (hir::Cmp::Lt, false, false),
+  | ast::Cmp::Ne => (hir::Cmp::Eq, false, true),
+  | ast::Cmp::Ge => (hir::Cmp::Le, true, false),
+  | ast::Cmp::Gt => (hir::Cmp::Lt, true, false),
   }
 }
 
-fn compile_op1(op: ast::Op1) -> ssa::Op1 {
+fn compile_op1(op: ast::Op1) -> hir::Op1 {
   match op {
-  | ast::Op1::BitNot => ssa::Op1::BitNot,
-  | ast::Op1::Neg => ssa::Op1::Neg,
+  | ast::Op1::BitNot => hir::Op1::BitNot,
+  | ast::Op1::Neg => hir::Op1::Neg,
   }
 }
 
-fn compile_op2(op: ast::Op2) -> ssa::Op2 {
+fn compile_op2(op: ast::Op2) -> hir::Op2 {
   match op {
-  | ast::Op2::Add => ssa::Op2::Add,
-  | ast::Op2::BitAnd => ssa::Op2::BitAnd,
-  | ast::Op2::BitOr => ssa::Op2::BitOr,
-  | ast::Op2::BitXor => ssa::Op2::BitXor,
-  | ast::Op2::Div => ssa::Op2::Div,
-  | ast::Op2::Mul => ssa::Op2::Mul,
-  | ast::Op2::Rem => ssa::Op2::Rem,
-  | ast::Op2::Shl => ssa::Op2::Shl,
-  | ast::Op2::Shr => ssa::Op2::Shr,
-  | ast::Op2::Sub => ssa::Op2::Sub,
+  | ast::Op2::Add => hir::Op2::Add,
+  | ast::Op2::BitAnd => hir::Op2::BitAnd,
+  | ast::Op2::BitOr => hir::Op2::BitOr,
+  | ast::Op2::BitXor => hir::Op2::BitXor,
+  | ast::Op2::Div => hir::Op2::Div,
+  | ast::Op2::Mul => hir::Op2::Mul,
+  | ast::Op2::Rem => hir::Op2::Rem,
+  | ast::Op2::Shl => hir::Op2::Shl,
+  | ast::Op2::Shr => hir::Op2::Shr,
+  | ast::Op2::Sub => hir::Op2::Sub,
   }
 }
 

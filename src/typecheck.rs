@@ -1,11 +1,11 @@
 // #![allow(unused)]
 
 use crate::prelude::*;
-use crate::ssa_0::Cmp;
-use crate::ssa_0::Inst;
-use crate::ssa_0::Module;
-use crate::ssa_0::Op1;
-use crate::ssa_0::Op2;
+use crate::hir::Cmp;
+use crate::hir::Inst;
+use crate::hir::Module;
+use crate::hir::Op1;
+use crate::hir::Op2;
 use crate::primop::PrimOp1;
 use crate::primop::PrimOp2;
 use crate::symbol::Symbol;
@@ -107,7 +107,6 @@ pub fn typecheck(module: &Module)
           let u = solver.instantiate_partial(u);
           solver.unify(t, u);
         } else if let Some(u) = global_environment.get(&s) {
-          // TODO: convert when constructing global enbironment
           let u = solver.instantiate(u);
           solver.unify(t, u);
         } else {

@@ -2,10 +2,10 @@
 //! edge contraction
 
 use crate::prelude::*;
-use crate::ssa_0::FunDef;
-use crate::ssa_0::Inst;
-use crate::ssa_0::Module;
-use crate::ssa_0::iter_block_insts;
+use crate::hir::FunDef;
+use crate::hir::Inst;
+use crate::hir::Module;
+use crate::hir::iter_block_insts;
 
 pub fn simplify(module: Module) -> Module {
   let Module { funs, code } = module;

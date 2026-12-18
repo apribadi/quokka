@@ -3,8 +3,8 @@ pub(crate) use expect_test::expect;
 
 pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   let module = quokka::parse::parse(source.as_bytes());
-  let module = quokka::compile_0::compile(&module);
-  let module = quokka::simplify_0::simplify(module);
+  let module = quokka::compile_ast_to_hir::compile(&module);
+  let module = quokka::simplify_hir::simplify(module);
 
   if let Ok((globals, insts)) = quokka::typecheck::typecheck(&module) {
     for f in module.funs.iter() {
