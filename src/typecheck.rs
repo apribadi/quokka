@@ -214,33 +214,6 @@ pub fn typecheck(module: &Module)
     }
   }
 
-  /*
-    | &mut Inst::Op2(op, _, _, ref mut primop @ Either::Left(u), _) => {
-      *primop =
-        match (op, solver.resolve_atom(u)?) {
-        | (Op2::Add, TypeAtom::Float64) => Either::Right(PrimOp2::AddFloat64),
-        | (Op2::Add, TypeAtom::Int64) => Either::Right(PrimOp2::AddInt64),
-        | (Op2::BitAnd, TypeAtom::Int64) => Either::Right(PrimOp2::BitAndInt64),
-        | (Op2::BitOr, TypeAtom::Int64) => Either::Right(PrimOp2::BitOrInt64),
-        | (Op2::BitXor, TypeAtom::Int64) => Either::Right(PrimOp2::BitXorInt64),
-        | (Op2::Div, TypeAtom::Float64) => Either::Right(PrimOp2::DivFloat64),
-        | (Op2::Div, TypeAtom::Int64) => Either::Right(PrimOp2::DivInt64),
-        | (Op2::Mul, TypeAtom::Float64) => Either::Right(PrimOp2::MulFloat64),
-        | (Op2::Mul, TypeAtom::Int64) => Either::Right(PrimOp2::MulInt64),
-        | (Op2::Rem, TypeAtom::Int64) => Either::Right(PrimOp2::RemInt64),
-        | (Op2::Shl, TypeAtom::Int64) => Either::Right(PrimOp2::ShlInt64),
-        | (Op2::Shr, TypeAtom::Int64) => Either::Right(PrimOp2::ShrInt64),
-        | (Op2::Sub, TypeAtom::Float64) => Either::Right(PrimOp2::SubFloat64),
-        | (Op2::Sub, TypeAtom::Int64) => Either::Right(PrimOp2::SubInt64),
-        | _ => { return Err(TypeError::Error); }
-        }
-    }
-    | _ => {
-    }
-    }
-  }
-  */
-
   let code =
     list::try_map(&code, |inst|
       match inst {
@@ -354,38 +327,6 @@ pub fn typecheck(module: &Module)
 
   Ok((module_environment_, code))
 }
-
-/*
-fn resolve_cmp(op: Cmp) -> PrimOp2 {
-  match op {
-  | Cmp::Eq => PrimOp2::CmpEqInt64,
-  | Cmp::Le => PrimOp2::CmpLeInt64,
-  | Cmp::Lt => PrimOp2::CmpLtInt64,
-  }
-}
-
-fn resolve_op1(op: Op1) -> PrimOp1 {
-  match op {
-  | Op1::BitNot => PrimOp1::BitNotInt64,
-  | Op1::Neg => PrimOp1::NegInt64,
-  }
-}
-
-fn resolve_op2(op: Op2) -> PrimOp2 {
-  match op {
-  | Op2::Add => PrimOp2::AddInt64,
-  | Op2::BitAnd => PrimOp2::BitAndInt64,
-  | Op2::BitOr => PrimOp2::BitOrInt64,
-  | Op2::BitXor => PrimOp2::BitXorInt64,
-  | Op2::Div => PrimOp2::DivInt64,
-  | Op2::Mul => PrimOp2::MulInt64,
-  | Op2::Rem => PrimOp2::RemInt64,
-  | Op2::Shl => PrimOp2::ShlInt64,
-  | Op2::Shr => PrimOp2::ShrInt64,
-  | Op2::Sub => PrimOp2::SubInt64,
-  }
-}
-*/
 
 fn local_type(code: &[Inst], index: usize) -> TypeId {
   match &code[index] {
@@ -801,100 +742,3 @@ impl Solver {
     }
   }
 }
-
-/*
-impl<T> Inst {
-  fn try_map_type<U, E>(&self, f: impl Copy + Fn(&T) -> Result<U, E>) -> Result<Inst<U>, E> {
-    let inst =
-      match self {
-      | &Inst::Label(ref a, ref b) =>
-        Inst::Label(list::try_map(a, &f)?, list::try_map(b, &f)?),
-      | &Inst::Pop(i, ref t) => Inst::Pop(i, f(t)?),
-      | &Inst::Put(i, x) => Inst::Put(i, x),
-      | &Inst::Instantiate(x, ref t) => Inst::Instantiate(x, f(t)?),
-      | &Inst::ConstBool(x, ref t) => Inst::ConstBool(x, f(t)?),
-      | &Inst::ConstFloat64(x, ref t) => Inst::ConstFloat64(x, f(t)?),
-      | &Inst::ConstInt64(x, ref t) => Inst::ConstInt64(x, f(t)?),
-      | &Inst::DefLocal(v, ref t) => Inst::DefLocal(v, f(t)?),
-      | &Inst::GetLocal(v, ref t) => Inst::GetLocal(v, f(t)?),
-      | &Inst::SetLocal(v, x) => Inst::SetLocal(v, x),
-      | &Inst::GetField(x, s, ref t) => Inst::GetField(x, s, f(t)?),
-      | &Inst::SetField(x, s, y) => Inst::SetField(x, s, y),
-      | &Inst::GetIndex(x, y, ref t) => Inst::GetIndex(x, y, f(t)?),
-      | &Inst::SetIndex(x, y, z) => Inst::SetIndex(x, y, z),
-      | &Inst::Cmp(op, x, y, ref primop, ref t) => Inst::Cmp(op, x, y, primop.try_map_left(f)?, f(t)?),
-      | &Inst::Not(x, ref t) => Inst::Not(x, f(t)?),
-      | &Inst::Op1(op, x, ref primop, ref t) => Inst::Op1(op, x, primop.try_map_left(f)?, f(t)?),
-      | &Inst::Op2(op, x, y, ref primop, ref t) => Inst::Op2(op, x, y, primop.try_map_left(f)?, f(t)?),
-      | &Inst::Jump(a) => Inst::Jump(a),
-      | &Inst::Cond(x, a, b) => Inst::Cond(x, a, b),
-      | &Inst::Call(x, a) => Inst::Call(x, a),
-      | &Inst::TailCall(x) => Inst::TailCall(x),
-      | &Inst::Ret => Inst::Ret,
-      | &Inst::Fail => Inst::Fail,
-      };
-    Ok(inst)
-  }
-}
-
-impl<T: Debug + Display> Display for Inst {
-  fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-    match self {
-    | &Self::Label(ref a, ref b) =>
-      write!(f, "label [{}] [{}]", CommaSeparatedList(a), CommaSeparatedList(b)),
-    | &Self::Pop(i, ref t) =>
-      write!(f, "= pop {} : {}", i, t),
-    | &Self::Put(i, x) =>
-      write!(f, "put {} %{}", i, x),
-    | &Self::Instantiate(s, ref t) =>
-      write!(f, "= instantiate «{}» : {}", s, t),
-    | &Self::ConstBool(p, ref t) =>
-      write!(f, "= const-bool {} : {}", p, t),
-    | &Self::ConstFloat64(n, ref t) =>
-      write!(f, "= const-float64 {} : {}", n, t),
-    | &Self::ConstInt64(n, ref t) =>
-      write!(f, "= const-int64 {} : {}", n, t),
-    | &Self::DefLocal(x, ref t) =>
-      write!(f, "= def-local %{} : Local {}", x, t),
-    | &Self::GetLocal(v, ref t) =>
-      write!(f, "= [ %{} ] : {}", v, t),
-    | &Self::SetLocal(v, x) =>
-      write!(f, "[ %{} ] <- %{}", v, x),
-    | &Self::GetField(x, s, ref t) =>
-      write!(f, "= %{} [ .{} ] : {}", x, s, t),
-    | &Self::SetField(x, s, y) =>
-      write!(f, "%{} [ .{} ] <- %{}", x, s, y),
-    | &Self::GetIndex(x, y, ref t) =>
-      write!(f, "= %{} [ %{} ] : {}", x, y, t),
-    | &Self::SetIndex(x, y, z) =>
-      write!(f, "%{} [ %{} ] <- %{}", x, y, z),
-    | &Self::Cmp(op, x, y, Either::Right(primop), ref t) =>
-      write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
-    | &Self::Cmp(op, x, y, Either::Left(_), ref t) =>
-      write!(f, "= %{} {} %{} : unresolved {}", x, op, y, t),
-    | &Self::Not(x, ref t) =>
-      write!(f, "= not %{} : {}", x, t),
-    | &Self::Op1(op, x, Either::Right(primop), ref t) =>
-      write!(f, "= {} %{} : {} {}", op, x, primop, t),
-    | &Self::Op1(op, x, Either::Left(_), ref t) =>
-      write!(f, "= {} %{} : unresolved {}", op, x, t),
-    | &Self::Op2(op, x, y, Either::Right(primop), ref t) =>
-      write!(f, "= %{} {} %{} : {} {}", x, op, y, primop, t),
-    | &Self::Op2(op, x, y, Either::Left(_), ref t) =>
-      write!(f, "= %{} {} %{} : unresolved {}", x, op, y, t),
-    | &Self::Jump(a) =>
-      write!(f, "jump ==> %{}", a),
-    | &Self::Cond(x, a, b) =>
-      write!(f, "cond %{} ==> %{} %{}", x, a, b),
-    | &Self::Call(x, a) =>
-      write!(f, "call %{} ==> %{}", x, a),
-    | &Self::TailCall(x) =>
-      write!(f, "tail-call %{}", x),
-    | &Self::Ret =>
-      write!(f, "ret"),
-    | &Self::Fail =>
-      write!(f, "==> fail"),
-    }
-  }
-}
-*/
