@@ -1,5 +1,3 @@
-// #![allow(unused)]
-
 use crate::hir::Cmp;
 use crate::hir::Module;
 use crate::hir::Op1;
@@ -7,8 +5,8 @@ use crate::hir::Op2;
 use crate::hir;
 use crate::pir;
 use crate::prelude::*;
-use crate::primop::PrimOp1;
-use crate::primop::PrimOp2;
+use crate::pir::PrimOp1;
+use crate::pir::PrimOp2;
 use crate::symbol::Symbol;
 use crate::type_::Type;
 use crate::type_::TypeAtom::Bool;
@@ -19,9 +17,7 @@ use crate::type_::TypeScheme;
 use crate::type_::TypeTuple;
 use crate::unionfind::UnionFind;
 
-pub fn typecheck(module: &Module)
-  -> Result<(HashMap<Symbol, TypeScheme>, Box<[pir::Inst]>), TypeError>
-{
+pub fn typecheck(module: &Module) -> Result<pir::Module, TypeError> {
   let global_environment: HashMap<Symbol, TypeScheme> = HashMap::new();
   let mut module_environment: HashMap<Symbol, TypeScheme<TypeVar>> = HashMap::new();
   let mut letrec_environment: HashMap<Symbol, TypeId> = HashMap::new();
@@ -115,7 +111,7 @@ pub fn typecheck(module: &Module)
           solver.unify(t, u);
         } else {
           // unbound variable
-          // return Err(TypeError::Error);
+          return Err(TypeError::Error);
         }
       }
       | &Inst::ConstBool(_, _)
@@ -132,13 +128,13 @@ pub fn typecheck(module: &Module)
         solver.unify(local_type(&code, v), value_type(&code, x));
       }
       | &Inst::GetField(x, s, t) => {
-        // TODO:
+        // TODO: get-field
         let _ = x;
         let _ = s;
         let _ = t;
       }
       | &Inst::SetField(x, s, y) => {
-        // TODO:
+        // TODO: set-field
         let _ = x;
         let _ = s;
         let _ = y;
@@ -253,49 +249,17 @@ pub fn typecheck(module: &Module)
       | &Inst::SetIndex(x, y, z) =>
         Ok(pir::Inst::SetIndex(x, y, z)),
       | &Inst::Cmp(op, x, y, u, t) => {
-        let op =
-          match (op, solver.resolve_atom(u)?) {
-          | (Cmp::Eq, Float64) => PrimOp2::CmpEqFloat64,
-          | (Cmp::Eq, Int64) => PrimOp2::CmpEqInt64,
-          | (Cmp::Le, Float64) => PrimOp2::CmpLeFloat64,
-          | (Cmp::Le, Int64) => PrimOp2::CmpLeInt64,
-          | (Cmp::Lt, Float64) => PrimOp2::CmpLtFloat64,
-          | (Cmp::Lt, Int64) => PrimOp2::CmpLtInt64,
-          | _ => { return Err(TypeError::Error); }
-          };
+        let op = resolve_cmp(op, solver.resolve_atom(u)?)?;
         Ok(pir::Inst::PrimOp2(op, x, y, solver.resolve_type(t)?))
       }
       | &Inst::Not(x, t) =>
         Ok(pir::Inst::Not(x, solver.resolve_type(t)?)),
       | &Inst::Op1(op, x, u, t) => {
-        let op =
-          match (op, solver.resolve_atom(u)?) {
-          | (Op1::BitNot, Int64)  => PrimOp1::BitNotInt64,
-          | (Op1::Neg, Float64)  => PrimOp1::NegFloat64,
-          | (Op1::Neg, Int64)  => PrimOp1::NegInt64,
-          | _ => { return Err(TypeError::Error); }
-          };
+        let op = resolve_op1(op, solver.resolve_atom(u)?)?;
         Ok(pir::Inst::PrimOp1(op, x, solver.resolve_type(t)?))
       }
       | &Inst::Op2(op, x, y, u, v, t) => {
-        let op =
-          match (op, solver.resolve_atom(u)?, solver.resolve_atom(v)?) {
-          | (Op2::Add, Float64, Float64) => PrimOp2::AddFloat64,
-          | (Op2::Add, Int64, Int64) => PrimOp2::AddInt64,
-          | (Op2::BitAnd, Int64, Int64) => PrimOp2::BitAndInt64,
-          | (Op2::BitOr, Int64, Int64) => PrimOp2::BitOrInt64,
-          | (Op2::BitXor, Int64, Int64) => PrimOp2::BitXorInt64,
-          | (Op2::Div, Float64, Float64) => PrimOp2::DivFloat64,
-          | (Op2::Div, Int64, Int64) => PrimOp2::DivInt64,
-          | (Op2::Mul, Float64, Float64) => PrimOp2::MulFloat64,
-          | (Op2::Mul, Int64, Int64) => PrimOp2::MulInt64,
-          | (Op2::Rem, Int64, Int64) => PrimOp2::RemInt64,
-          | (Op2::Shl, Int64, Int64) => PrimOp2::ShlInt64,
-          | (Op2::Shr, Int64, Int64) => PrimOp2::ShrInt64,
-          | (Op2::Sub, Float64, Float64) => PrimOp2::SubFloat64,
-          | (Op2::Sub, Int64, Int64) => PrimOp2::SubInt64,
-          | _ => { return Err(TypeError::Error); }
-          };
+        let op = resolve_op2(op, solver.resolve_atom(u)?, solver.resolve_atom(v)?)?;
         Ok(pir::Inst::PrimOp2(op, x, y, solver.resolve_type(t)?))
       }
       | &Inst::Jump(a) =>
@@ -313,24 +277,73 @@ pub fn typecheck(module: &Module)
       }
     )?;
 
-  let mut module_environment_: HashMap<Symbol, TypeScheme> = HashMap::new();
+  let funs =
+    list::try_map(&module.funs, |f| {
+      let type_scheme =
+        if let Some(name) = f.name && let Some(t) = module_environment.get(&name) {
+          t.try_map(
+              |u| match u {
+              | &TypeVar::Var(n) => Ok(Type::Var(n)),
+              | &TypeVar::UnknownAtom(x) => solver.resolve_type(x),
+              },
+              |u| match u {
+              | &TypeVar::Var(n) => Ok(TypeTuple::Var(n)),
+              | &TypeVar::UnknownAtom(_) => unreachable!(),
+              },
+            )?
+        } else {
+          return Err(TypeError::Error);
+        };
+      Ok(pir::FunDef {
+        name: f.name,
+        pos: f.pos,
+        len: f.len,
+        type_scheme
+      })
+    })?;
 
-  for (&s, t) in module_environment.iter() {
-    let t =
-      t.try_map(
-          |u| match u {
-          | &TypeVar::Var(n) => Ok(Type::Var(n)),
-          | &TypeVar::UnknownAtom(x) => solver.resolve_type(x),
-          },
-          |u| match u {
-          | &TypeVar::Var(n) => Ok(TypeTuple::Var(n)),
-          | &TypeVar::UnknownAtom(_) => unreachable!(),
-          },
-        )?;
-    let _ = module_environment_.insert(s, t);
+  Ok(pir::Module { funs, code })
+}
+
+fn resolve_cmp(op: Cmp, t: TypeAtom) -> Result<PrimOp2, TypeError> {
+  match (op, t) {
+  | (Cmp::Eq, Float64) => Ok(PrimOp2::CmpEqFloat64),
+  | (Cmp::Eq, Int64) => Ok(PrimOp2::CmpEqInt64),
+  | (Cmp::Le, Float64) => Ok(PrimOp2::CmpLeFloat64),
+  | (Cmp::Le, Int64) => Ok(PrimOp2::CmpLeInt64),
+  | (Cmp::Lt, Float64) => Ok(PrimOp2::CmpLtFloat64),
+  | (Cmp::Lt, Int64) => Ok(PrimOp2::CmpLtInt64),
+  | _ => Err(TypeError::Error),
   }
+}
 
-  Ok((module_environment_, code))
+fn resolve_op1(op: Op1, t: TypeAtom) -> Result<PrimOp1, TypeError> {
+  match (op, t) {
+  | (Op1::BitNot, Int64)  => Ok(PrimOp1::BitNotInt64),
+  | (Op1::Neg, Float64)  => Ok(PrimOp1::NegFloat64),
+  | (Op1::Neg, Int64)  => Ok(PrimOp1::NegInt64),
+  | _ => Err(TypeError::Error),
+  }
+}
+
+fn resolve_op2(op: Op2, u: TypeAtom, v: TypeAtom) -> Result<PrimOp2, TypeError> {
+  match (op, u, v) {
+  | (Op2::Add, Float64, Float64) => Ok(PrimOp2::AddFloat64),
+  | (Op2::Add, Int64, Int64) => Ok(PrimOp2::AddInt64),
+  | (Op2::BitAnd, Int64, Int64) => Ok(PrimOp2::BitAndInt64),
+  | (Op2::BitOr, Int64, Int64) => Ok(PrimOp2::BitOrInt64),
+  | (Op2::BitXor, Int64, Int64) => Ok(PrimOp2::BitXorInt64),
+  | (Op2::Div, Float64, Float64) => Ok(PrimOp2::DivFloat64),
+  | (Op2::Div, Int64, Int64) => Ok(PrimOp2::DivInt64),
+  | (Op2::Mul, Float64, Float64) => Ok(PrimOp2::MulFloat64),
+  | (Op2::Mul, Int64, Int64) => Ok(PrimOp2::MulInt64),
+  | (Op2::Rem, Int64, Int64) => Ok(PrimOp2::RemInt64),
+  | (Op2::Shl, Int64, Int64) => Ok(PrimOp2::ShlInt64),
+  | (Op2::Shr, Int64, Int64) => Ok(PrimOp2::ShrInt64),
+  | (Op2::Sub, Float64, Float64) => Ok(PrimOp2::SubFloat64),
+  | (Op2::Sub, Int64, Int64) => Ok(PrimOp2::SubInt64),
+  | _ => Err(TypeError::Error),
+  }
 }
 
 fn local_type(code: &[Inst], index: usize) -> TypeId {
@@ -471,9 +484,7 @@ impl Solver {
 
   fn instantiate_partial(&mut self, t: &TypeScheme<TypeVar>) -> TypeId {
     let bound: Box<[TypeId]> = list::init(t.0, |_| self.fresh());
-    self.instantiate_type(
-        &t.1,
-        |u| match u {
+    self.instantiate_type(&t.1, |u| match u {
         | &TypeVar::Var(n) => bound[n],
         | &TypeVar::UnknownAtom(x) => x,
         }

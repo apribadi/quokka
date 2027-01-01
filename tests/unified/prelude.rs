@@ -6,12 +6,12 @@ pub(crate) fn test(out: &mut impl std::fmt::Write, source: &str) {
   let module = quokka::compile_ast_to_hir::compile(&module);
   let module = quokka::simplify_hir::simplify(module);
 
-  if let Ok((globals, insts)) = quokka::typecheck::typecheck(&module) {
+  if let Ok(module) = quokka::typecheck::typecheck(&module) {
     for f in module.funs.iter() {
       if let Some(name) = f.name {
-        write!(out, "; {} : {}\n", name, globals[&name]);
+        write!(out, "; {} : {}\n", name, f.type_scheme);
         for i in f.pos .. f.pos + f.len {
-          write!(out, "%{} {}\n", i, &insts[i]);
+          write!(out, "%{} {}\n", i, &module.code[i]);
         }
       }
     }

@@ -8,20 +8,18 @@ type Label = usize;
 type Local = usize;
 type Value = usize;
 
-#[derive(Clone)]
 pub struct Module {
   pub funs: Box<[FunDef]>,
   pub code: Box<[Inst]>,
 }
 
-#[derive(Clone)]
 pub struct FunDef {
   pub name: Option<Symbol>,
   pub pos: usize,
   pub len: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub enum Inst {
   Label(Arity, Arity),
   Pop(Index),
@@ -154,12 +152,12 @@ impl Inst {
   pub fn remap(&self, f: impl Fn(usize) -> usize) -> Self {
     match self {
     | &Self::Label(m, n) => Self::Label(m, n),
-    | &Self::Pop(_) => *self,
+    | &Self::Pop(i) => Self::Pop(i),
     | &Self::Put(i, x) => Self::Put(i, f(x)),
-    | &Self::Instantiate(_) => *self,
-    | &Self::ConstBool(_) => *self,
-    | &Self::ConstFloat64(_) => *self,
-    | &Self::ConstInt64(_) => *self,
+    | &Self::Instantiate(s) => Self::Instantiate(s),
+    | &Self::ConstBool(u) => Self::ConstBool(u),
+    | &Self::ConstFloat64(u) => Self::ConstFloat64(u),
+    | &Self::ConstInt64(u) => Self::ConstInt64(u),
     | &Self::DefLocal(v) => Self::DefLocal(f(v)),
     | &Self::GetLocal(v) => Self::GetLocal(f(v)),
     | &Self::SetLocal(v, x) => Self::SetLocal(f(v), f(x)),
@@ -175,8 +173,8 @@ impl Inst {
     | &Self::Cond(x, a, b) => Self::Cond(f(x), f(a), f(b)),
     | &Self::Call(x, a) => Self::Call(f(x), f(a)),
     | &Self::TailCall(x) => Self::TailCall(f(x)),
-    | &Self::Ret => *self,
-    | &Self::Fail => *self,
+    | &Self::Ret => Self::Ret,
+    | &Self::Fail => Self::Fail,
     }
   }
 

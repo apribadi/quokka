@@ -104,12 +104,19 @@ impl<'a> Parser<'a> {
     // TODO: recovery by searching for item keywords?
     loop {
       match self.token() {
-      | Token::Eof => break,
-      | Token::Fun =>
+      | Token::Eof => {
+        break;
+      }
+      | Token::Fun => {
         if let Err(_) = self.parse_fun() {
+          // TODO: error
           break;
-        },
-      | _ => break, // TODO: error?
+        }
+      }
+      | _ => {
+        // TODO: log error, then fast-forward
+        break;
+      }
       }
     }
   }
@@ -203,7 +210,7 @@ impl<'a> Parser<'a> {
 
   fn parse_expr_prec(&mut self, p: Priority) {
     let is_stmt: bool = self.parse_prec(p, false);
-    assert!(! is_stmt);
+    debug_assert!(! is_stmt);
   }
 
   // returns `true` if we parsed a statement

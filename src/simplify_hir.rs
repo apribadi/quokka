@@ -57,17 +57,17 @@ pub fn simplify(module: Module) -> Module {
             let &mut Inst::Label(_, ref mut out_count) = &mut o_code[block] else { unreachable!() };
             *out_count = n;
           }
-          for (j, &inst) in iter_block_insts(&code, i) {
+          for (j, inst) in iter_block_insts(&code, i) {
             match inst {
-            | Inst::Pop(k) if has_prev => {
+            | &Inst::Pop(k) if has_prev => {
               remap[j] = Remap::Alias(arg[k]);
             }
-            | Inst::Put(k, x) if has_next => {
+            | &Inst::Put(k, x) if has_next => {
               out[k] = x;
             }
-            | Inst::Label(..) if has_prev => {}
-            | Inst::Jump(..) if has_next => {}
-            | _ => {
+            | &Inst::Label(..) if has_prev => {}
+            | &Inst::Jump(..) if has_next => {}
+            | &inst => {
               remap[j] = Remap::Index(o_code.emit(inst));
             }
             }
